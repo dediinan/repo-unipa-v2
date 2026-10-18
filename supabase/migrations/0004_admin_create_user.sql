@@ -51,3 +51,6 @@ begin
 end $$;
 revoke all on function admin_create_user(text, text, text, app_role, uuid, uuid) from public, anon;
 grant execute on function admin_create_user(text, text, text, app_role, uuid, uuid) to authenticated;
+
+-- Muat ulang cache skema API agar fungsi baru langsung terlihat
+notify pgrst, 'reload schema';

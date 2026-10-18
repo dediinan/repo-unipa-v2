@@ -9,6 +9,7 @@ import { useScoped, type AccRow } from '../lib/selectors';
 import { can } from '../lib/permissions';
 import { parseCalendarDate } from '../lib/accreditation';
 import { RENEWAL_STATUSES, type RenewalStatus } from '../lib/types';
+import { BarCard, ChartGrid, DonutCard, STATUS_COLOR, StackedCard, categorize, countBy } from '../components/charts';
 import { ConfirmDialog, DataTable, Dialog, Field, PageHeader, RenewalBadge, SelectField, StatusBadge, useToast } from '../components/ui';
 
 const dateField = z.string().refine((v) => v === '' || parseCalendarDate(v) !== null, 'Tanggal tidak valid (YYYY-MM-DD)');
@@ -36,6 +37,15 @@ export default function Accreditation() {
     (!f.faculty || a.faculty_id === f.faculty) && (!f.program || a.program_id === f.program) && (!f.agency || a.agency === f.agency) &&
     (!f.rank || a.rank === f.rank) && (!f.validity || a.validity === f.validity) && (!f.renewal || a.renewal_status === f.renewal)), [s.accreditations, f]);
 
+  const VALIDITY = ['active', 'expiring', 'expired', 'incomplete'] as const;
+  const charts = useMemo(() => {
+    const status = VALIDITY.map((k) => ({ name: t(`status.${k}`), value: rows.filter((r) => r.validity === k).length, color: STATUS_COLOR[k] }));
+    const rank = categorize(countBy(rows, (r) => r.rank), t('charts.other'));
+    const year = countBy(rows.filter((r) => r.end_date), (r) => (r.end_date ?? '').slice(0, 4)).sort((a, b) => a.name.localeCompare(b.name));
+    const facNames = [...new Set(rows.map((r) => r.faculty_name))].sort();
+    const byFac = facNames.map((n) => ({ name: n, ...Object.fromEntries(VALIDITY.map((k) => [k, rows.filter((r) => r.faculty_name === n && r.validity === k).length])) }));
+    return { status, rank, year, byFac };
+  }, [rows, t]);
   const uniq = (k: 'agency' | 'rank') => [...new Set(s.accreditations.map((a) => a[k]))].sort().map((v) => ({ value: v, label: v }));
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
@@ -85,6 +95,12 @@ export default function Accreditation() {
         <SelectField id="f-renewal" label={t('acc.renewal')} value={f.renewal} onChange={set('renewal')} options={RENEWAL_STATUSES.map((k) => ({ value: k, label: t(`renewal.${k}`) }))} />
       </div>
       {activeFilters > 0 && <p className="mb-2 text-xs text-slate-600">{t('common.filters')}: {activeFilters} <button className="ml-2 underline" onClick={() => setF({ faculty: '', program: '', agency: '', rank: '', validity: '', renewal: '' })}>Reset</button></p>}
+      <ChartGrid>
+        <DonutCard testId="chart-acc-status" title={t('charts.accStatus')} data={charts.status} totalLabel={t('charts.accTotal')} />
+        <BarCard testId="chart-acc-rank" title={t('charts.accRank')} data={charts.rank} horizontal unit={t('charts.unitAcc')} />
+        <BarCard testId="chart-acc-year" title={t('charts.accYear')} data={charts.year} single unit={t('charts.unitAcc')} />
+        <div className="md:col-span-2 xl:col-span-3"><StackedCard testId="chart-acc-faculty" title={t('charts.accFaculty')} rows={charts.byFac} unit={t('charts.unitAcc')} series={VALIDITY.map((k) => ({ key: k, label: t(`status.${k}`), color: STATUS_COLOR[k] }))} /></div>
+      </ChartGrid>
       <DataTable data={rows} columns={columns} caption="accreditation" onRowClick={(r) => { setSel(r); setEditing(false); }} />
 
       <Dialog open={!!sel} title={`${t('acc.detail')}: ${sel?.program_name ?? ''}`} onClose={() => { setSel(null); setEditing(false); }}

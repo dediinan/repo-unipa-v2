@@ -85,3 +85,8 @@ peran, dan cakupan. Jalankan migrasi berurutan: `0001`, `0002`, `0003_user_invit
 - Fungsi menulis ke tabel internal `auth.users`/`auth.identities`; diuji pada PostgreSQL lokal (PGlite), belum pada Supabase live.
   Bila login akun buatan gagal, buat akun lewat Supabase -> Authentication -> Users.
 - Daftar pengguna menampilkan nama, surel, peran, cakupan, dan status, dengan kotak pencarian.
+
+## Grafik
+Halaman **Monitoring Akreditasi** dan **Data Akademik** (tiap tab) menampilkan grafik dari data yang sedang terlihat
+(mengikuti cakupan peran dan filter): donat status/jenjang, batang per kategori, batang bertumpuk per fakultas, dan kolom per tahun/angkatan.
+Setiap grafik punya tombol **Lihat tabel** (setara teks, tidak hanya warna). Warna status mengikuti makna (hijau/kuning/merah/abu).

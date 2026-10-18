@@ -154,3 +154,34 @@ describe('tambah pengguna (admin, UI)', () => {
     expect(within(screen.getByTestId('user-table')).getByText('baru@unipa.test')).toBeInTheDocument();
   });
 });
+
+describe('grafik data akreditasi dan akademik', () => {
+  it('halaman akreditasi menampilkan grafik status/peringkat/tahun/fakultas; tampilan tabel setara dan mengikuti filter', async () => {
+    await loginAs(/Admin/);
+    window.history.pushState({}, '', '/akreditasi'); window.dispatchEvent(new PopStateEvent('popstate'));
+    const status = await screen.findByTestId('chart-acc-status');
+    expect(within(status).getByText('Status masa berlaku akreditasi')).toBeInTheDocument();
+    for (const id of ['chart-acc-rank', 'chart-acc-year', 'chart-acc-faculty']) expect(screen.getByTestId(id)).toBeInTheDocument();
+    await userEvent.click(within(status).getByRole('button', { name: 'Lihat tabel' }));
+    const tbl = within(status).getByRole('table');
+    const total = within(tbl).getAllByRole('row').slice(1).reduce((n, r) => n + Number(within(r).getAllByRole('cell')[1].textContent), 0);
+    expect(total).toBeGreaterThan(0);
+    await userEvent.selectOptions(screen.getByLabelText('Status masa berlaku'), 'expired');
+    const after = within(screen.getByTestId('chart-acc-status')).getAllByRole('row').slice(1);
+    const only = after.filter((r) => Number(within(r).getAllByRole('cell')[1].textContent) > 0);
+    expect(only).toHaveLength(1); expect(only[0]).toHaveTextContent(/Kedaluwarsa|Expired/i);
+  });
+  it('halaman data akademik: grafik berganti sesuai tab', async () => {
+    await loginAs(/Admin/);
+    window.history.pushState({}, '', '/akademik'); window.dispatchEvent(new PopStateEvent('popstate'));
+    expect(await screen.findByTestId('chart-prog-level')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Mahasiswa' }));
+    expect(await screen.findByTestId('chart-stud-status')).toBeInTheDocument();
+    expect(screen.getByTestId('chart-stud-year')).toBeInTheDocument();
+    expect(screen.queryByTestId('chart-prog-level')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Dosen' }));
+    expect(await screen.findByTestId('chart-lec-prog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Fakultas' }));
+    expect(await screen.findByTestId('chart-fac-prog')).toBeInTheDocument();
+  });
+});
