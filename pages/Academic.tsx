@@ -6,7 +6,7 @@ import { useScoped } from '../lib/selectors';
 import { can } from '../lib/permissions';
 import { DATASETS } from '../lib/importer';
 import type { DatasetKey } from '../lib/types';
-import { BarCard, ChartGrid, DonutCard, categorize, countBy } from '../components/charts';
+import { BarCard, CAT_ALT, ChartGrid, DonutCard, categorize, countBy } from '../components/charts';
 import { ConfirmDialog, DataTable, Dialog, Field, PageHeader, SelectField, useToast } from '../components/ui';
 
 type Tab = 'faculties' | 'programs' | 'students' | 'lecturers';
@@ -40,7 +40,7 @@ export default function Academic() {
     facProg: categorize(countBy(s.programs, (p) => facCode(p.faculty_id)), t('charts.other')),
     facStud: categorize(countBy(s.students, (x) => facCode(s.progMap.get(x.program_id)?.faculty_id ?? '')), t('charts.other')),
     facLec: categorize(countBy(s.lecturers, (x) => facCode(s.progMap.get(x.program_id)?.faculty_id ?? '')), t('charts.other')),
-    level: categorize(countBy(rows, (r) => r.level), t('charts.other'), 6),
+    level: categorize(countBy(rows, (r) => r.level), t('charts.other'), 6, CAT_ALT),
     stStatus: [{ name: t('acad.active'), value: rows.filter((r) => r.status === 'active').length, color: '#16a34a' }, { name: t('acad.inactive'), value: rows.filter((r) => r.status !== 'active').length, color: '#64748b' }],
     stProg: categorize(countBy(rows, (r) => r.program), t('charts.other')),
     stYear: countBy(rows.filter((r) => r.entry_year), (r) => r.entry_year).sort((a, b) => a.name.localeCompare(b.name)),
