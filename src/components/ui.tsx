@@ -4,6 +4,7 @@ import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, Loader2, XCircle, Clock, X } from 'lucide-react';
 import clsx from 'clsx';
 import type { ValidityStatus } from '../lib/types';
+import { useStore } from '../lib/store';
 
 /* ---------- Status badges: teks + ikon + warna (warna bukan satu-satunya pembeda) ---------- */
 const STATUS_STYLE: Record<ValidityStatus, { cls: string; Icon: typeof Circle }> = {
@@ -25,8 +26,10 @@ export function RenewalBadge({ status }: { status: string }) {
   const { t } = useTranslation();
   return <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-800 whitespace-nowrap">{t(`renewal.${status}`)}</span>;
 }
-export const DemoBadge = () => {
+export const DemoBadge = ({ always = false }: { always?: boolean }) => {
   const { t } = useTranslation();
+  const { isDemo } = useStore();
+  if (!isDemo && !always) return null;
   return <span className="rounded border border-violet-300 bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">{t('app.demo')}</span>;
 };
 

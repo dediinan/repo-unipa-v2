@@ -3,9 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useStore } from '../lib/store';
 import { useScoped } from '../lib/selectors';
-import { can, programInScope } from '../lib/permissions';
+import { can } from '../lib/permissions';
 import { safeFileName, validateDocument } from '../lib/files';
-import { downloadBlob } from '../lib/exporter';
 import type { DocumentRec } from '../lib/types';
 import { DataTable, Dialog, ErrorBox, Field, PageHeader, SelectField, useToast } from '../components/ui';
 
@@ -13,7 +12,7 @@ const TYPES = ['sk', 'led', 'lkps', 'other'] as const;
 
 export default function Documents() {
   const { t } = useTranslation();
-  const { user, scope, data, addDocument } = useStore();
+  const { user, addDocument, openDocument, isDemo } = useStore();
   const s = useScoped();
   const toast = useToast();
   const [type, setType] = useState('');
@@ -27,13 +26,7 @@ export default function Documents() {
   const rows = s.documents.filter((d) => (!type || d.doc_type === type) && (!prog || d.program_id === prog));
   const uploadPrograms = s.programs; // sudah terbatas oleh cakupan; diperiksa ulang di store
 
-  const guarded = (d: DocumentRec, mode: 'open' | 'download') => {
-    const p = data.programs.find((x) => x.id === d.program_id);
-    if (!p || !scope || !programInScope(scope, p)) { toast('error', t('docs.denied')); return; }
-    if (!d.blob) { toast('error', t('docs.notStored')); return; }
-    if (mode === 'download') downloadBlob(d.blob, d.name);
-    else { const u = URL.createObjectURL(d.blob); window.open(u, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(u), 60_000); }
-  };
+  const guarded = (d: DocumentRec, mode: 'open' | 'download') => { void openDocument(d, mode).catch((e: Error) => toast('error', e.message)); };
 
   const columns: ColumnDef<DocumentRec, unknown>[] = [
     { header: t('docs.name'), accessorKey: 'name' },
@@ -53,7 +46,7 @@ export default function Documents() {
       const bad = validateDocument(file.name, file.type, file.size, head);
       if (bad) { setErr(bad); return; }
       const name = safeFileName(form.name.trim() || file.name);
-      addDocument({ name, doc_type: form.doc_type, program_id: form.program_id, accreditation_id: form.accreditation_id || null, size: file.size, mime: file.type, blob: file });
+      await addDocument({ name, doc_type: form.doc_type, program_id: form.program_id, accreditation_id: form.accreditation_id || null }, file);
       toast('success', t('docs.uploaded'));
       setOpen(false); setFile(null); setForm({ name: '', doc_type: 'sk', program_id: '', accreditation_id: '' });
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
@@ -64,7 +57,7 @@ export default function Documents() {
       <PageHeader title={t('docs.title')}>
         <button className="btn btn-primary" disabled={!canUpload} title={!canUpload ? t('docs.noUpload') : undefined} onClick={() => { setErr(''); setOpen(true); }}>{t('docs.upload')}</button>
       </PageHeader>
-      <p className="mb-3 text-xs text-slate-600">{t('docs.privateNote')}</p>
+      {isDemo && <p className="mb-3 text-xs text-slate-600">{t('docs.privateNote')}</p>}
       <DataTable data={rows} columns={columns} caption="documents"
         toolbar={<>
           <SelectField id="d-type" label={t('docs.type')} value={type} onChange={setType} options={TYPES.map((k) => ({ value: k, label: t(`docs.types.${k}`) }))} />

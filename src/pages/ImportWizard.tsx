@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { uid } from '../lib/store';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
@@ -24,12 +25,15 @@ export default function ImportWizard() {
   const [confirm, setConfirm] = useState(false);
   const [job, setJob] = useState<ImportJob | null>(null);
   const [cancelled, setCancelled] = useState(false);
+  const [idemKey, setIdemKey] = useState(() => uid());
+  const [busy, setBusy] = useState(false);
+  const [commitError, setCommitError] = useState('');
 
   const sheet = sheets[sheetIdx];
   const headers = sheet?.rows[0] ?? [];
   const spec = DATASETS[dataset];
 
-  const reset = () => { setFileName(''); setSheets([]); setSheetIdx(0); setMapping({}); setResult(null); setProblems([]); setFileError(''); setJob(null); setConfirm(false); };
+  const reset = () => { setIdemKey(uid()); setCommitError(''); setFileName(''); setSheets([]); setSheetIdx(0); setMapping({}); setResult(null); setProblems([]); setFileError(''); setJob(null); setConfirm(false); };
 
   const onFile = async (f: File | undefined) => {
     reset(); setCancelled(false);
@@ -52,14 +56,20 @@ export default function ImportWizard() {
     if (probs.length) { setResult(null); return; }
     const body = sheet.rows.slice(1);
     if (body.length > MAX_ROWS) { setProblems([t('imp.tooMany', { max: MAX_ROWS })]); return; }
+    setIdemKey(uid()); // validasi baru = percobaan impor baru; retry commit memakai kunci yang sama
     setResult(validateRows(dataset, body, mapping, importContext()));
   };
 
-  const run = () => {
-    if (!result) return;
-    setConfirm(false);
-    setJob(commitImport(dataset, result, fileName));
-    setResult(null);
+  const run = async () => {
+    if (!result || busy) return;
+    setConfirm(false); setBusy(true); setCommitError('');
+    try {
+      setJob(await commitImport(dataset, result, fileName, idemKey));
+      setResult(null);
+    } catch (e) {
+      // hasil tidak diketahui (mis. jaringan putus): pratinjau dipertahankan; coba lagi aman karena kunci idempotensi sama
+      setCommitError(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
   };
   const cancel = () => { reset(); setCancelled(true); };
   const unm = unmappedHeaders(headers, mapping);
@@ -70,6 +80,7 @@ export default function ImportWizard() {
         <button className="btn btn-secondary" onClick={() => downloadBlob(new Blob([templateCsv(dataset)], { type: 'text/csv' }), `template_${dataset}.csv`)}>{t('imp.template')}</button>
       </PageHeader>
 
+      {commitError && <div className="mb-3"><ErrorBox message={commitError} onRetry={result ? () => void run() : undefined} /></div>}
       {cancelled && <p role="status" className="mb-3 rounded border border-slate-300 bg-slate-100 p-2 text-sm">{t('imp.cancelled')}</p>}
 
       {job && (
@@ -154,14 +165,14 @@ export default function ImportWizard() {
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button className="btn btn-primary" disabled={result.summary.valid === 0} title={result.summary.valid === 0 ? t('imp.allInvalid') : undefined} onClick={() => setConfirm(true)}>{t('imp.commit')}</button>
+            <button className="btn btn-primary" disabled={result.summary.valid === 0 || busy} title={result.summary.valid === 0 ? t('imp.allInvalid') : undefined} onClick={() => setConfirm(true)}>{t('imp.commit')}</button>
             <button className="btn btn-secondary" onClick={cancel}>{t('imp.cancel')}</button>
             {result.summary.valid === 0 && <span className="text-sm text-red-700">{t('imp.allInvalid')}</span>}
           </div>
         </section>
       )}
 
-      <ConfirmDialog open={confirm} title={t('imp.step6')} body={t('imp.confirmText', { n: result?.summary.valid ?? 0, dataset, rejected: result?.summary.invalid ?? 0 })} confirmLabel={t('imp.commit')} onConfirm={run} onClose={() => setConfirm(false)} />
+      <ConfirmDialog open={confirm} title={t('imp.step6')} body={t('imp.confirmText', { n: result?.summary.valid ?? 0, dataset, rejected: result?.summary.invalid ?? 0 })} confirmLabel={t('imp.commit')} onConfirm={() => void run()} onClose={() => setConfirm(false)} />
     </div>
   );
 }

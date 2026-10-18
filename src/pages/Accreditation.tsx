@@ -10,7 +10,6 @@ import { can } from '../lib/permissions';
 import { parseCalendarDate } from '../lib/accreditation';
 import { RENEWAL_STATUSES, type RenewalStatus } from '../lib/types';
 import { ConfirmDialog, DataTable, Dialog, Field, PageHeader, RenewalBadge, SelectField, StatusBadge, useToast } from '../components/ui';
-import { downloadBlob } from '../lib/exporter';
 
 const dateField = z.string().refine((v) => v === '' || parseCalendarDate(v) !== null, 'Tanggal tidak valid (YYYY-MM-DD)');
 const schema = z.object({
@@ -24,7 +23,7 @@ type FormVals = z.infer<typeof schema>;
 
 export default function Accreditation() {
   const { t } = useTranslation();
-  const { user, data, updateAccreditation } = useStore();
+  const { user, data, updateAccreditation, openDocument } = useStore();
   const s = useScoped();
   const toast = useToast();
   const [f, setF] = useState({ faculty: '', program: '', agency: '', rank: '', validity: '', renewal: '' });
@@ -61,16 +60,16 @@ export default function Accreditation() {
     reset({ agency: sel.agency, rank: sel.rank, start_date: sel.start_date ?? '', end_date: sel.end_date ?? '', sk_number: sel.sk_number, renewal_status: sel.renewal_status });
     setEditing(true);
   };
-  const confirmSave = () => {
+  const confirmSave = async () => {
     if (!sel || !pending) return;
     try {
-      updateAccreditation(sel.id, { ...pending, start_date: pending.start_date || null, end_date: pending.end_date || null });
+      await updateAccreditation(sel.id, { ...pending, start_date: pending.start_date || null, end_date: pending.end_date || null });
       toast('success', t('acc.saved'));
       setPending(null); setEditing(false); setSel(null);
     } catch (e) { toast('error', e instanceof Error ? e.message : String(e)); setPending(null); }
   };
 
-  const hist = sel ? data.audit.filter((a) => a.entity === `accreditation:${sel.id}`) : [];
+  const hist = sel ? data.audit.filter((a) => a.entity === 'accreditations' && a.entity_id === sel.id) : [];
   const docs = sel ? s.documents.filter((d) => d.accreditation_id === sel.id) : [];
   const activeFilters = Object.entries(f).filter(([, v]) => v).length;
 
@@ -102,7 +101,7 @@ export default function Accreditation() {
             <dt className="font-medium">{t('acc.sk')}</dt><dd>{sel.sk_number || t('acc.noDate')}</dd>
             <dt className="font-medium">{t('acc.docs')}</dt>
             <dd>{docs.length === 0 ? t('acc.noDocs') : <ul>{docs.map((d) => <li key={d.id}>{d.name}
-              {d.blob && <button className="ml-2 underline" onClick={() => downloadBlob(d.blob!, d.name)}>{t('common.download')}</button>}</li>)}</ul>}</dd>
+              <button className="ml-2 underline" onClick={() => void openDocument(d, 'download').catch((e: Error) => toast('error', e.message))}>{t('common.download')}</button></li>)}</ul>}</dd>
             <dt className="font-medium">{t('acc.history')}</dt>
             <dd>{hist.length === 0 ? t('common.none') : <ul className="text-xs">{hist.map((h) => <li key={h.id}>{new Date(h.at).toLocaleString()} · {h.actor}: {h.detail}</li>)}</ul>}</dd>
           </dl>
@@ -119,7 +118,7 @@ export default function Accreditation() {
           </form>
         )}
       </Dialog>
-      <ConfirmDialog open={!!pending} title={t('common.confirm')} body={t('acad.confirmSave')} onConfirm={confirmSave} onClose={() => setPending(null)} />
+      <ConfirmDialog open={!!pending} title={t('common.confirm')} body={t('acad.confirmSave')} onConfirm={() => void confirmSave()} onClose={() => setPending(null)} />
     </div>
   );
 }

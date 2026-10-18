@@ -21,7 +21,7 @@ function Kpi({ label, value, hint, testId }: { label: string; value: string | nu
 
 export default function Dashboard() {
   const { t } = useTranslation();
-  const { user, data, today } = useStore();
+  const { user, data, today, isDemo } = useStore();
   const s = useScoped();
   if (!user) return null;
   const isDosen = user.role === 'dosen';
@@ -43,7 +43,7 @@ export default function Dashboard() {
     <div>
       <PageHeader title={t('nav.dashboard')}><DemoBadge /></PageHeader>
       <p className="mb-1 text-sm text-slate-600">{t('dash.scope', { scope: scopeLabel(s.scope, s.facMap, s.progMap, t('dash.scopeAll')) })}</p>
-      <p className="mb-4 text-xs text-slate-500">{t('dash.today', { date: today })} · {t('app.demoNote')}</p>
+      <p className="mb-4 text-xs text-slate-500">{t('dash.today', { date: today })}{isDemo && ` · ${t('app.demoNote')}`}</p>
       {isDosen && <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-2 text-sm text-blue-900">{t('dash.dosenNote')}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

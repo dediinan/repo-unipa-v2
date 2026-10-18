@@ -7,37 +7,49 @@ Backend produksi dirancang di Supabase (PostgreSQL + Auth + RLS + Storage); migr
 
 | Area | Status |
 |---|---|
-| UI, 9 halaman, RBAC di UI, i18n, impor/ekspor, dokumen, audit | **Berjalan dalam Mode Demo** (data simulasi di memori browser; hilang saat reload) |
-| Skema SQL, RLS, audit append-only, bucket privat | **Ditulis dan diuji** pada PostgreSQL nyata (PGlite) dengan stub `auth`/`storage` — 11 tes RLS. **Belum dijalankan pada proyek Supabase sungguhan.** |
-| Login produksi (Supabase Auth) | **Belum diimplementasikan.** Form dinonaktifkan dengan penjelasan. Tidak ada tombol SSO palsu. |
-| Adaptor data Supabase (repositori yang membaca/menulis tabel, signed URL, RPC impor transaksional) | **Belum diimplementasikan.** UI saat ini memakai store demo. |
-| SSO UNIPA | Menunggu detail penyedia identitas (OIDC/SAML). |
-| Verifikasi magic-bytes dokumen di server (Edge Function) | Baru di klien; bucket membatasi MIME & ukuran. |
-| Pemindaian antivirus dokumen | Belum. |
+| UI, 9 halaman, RBAC, i18n, impor/ekspor, dokumen, audit | **Berjalan** di Mode Demo (data simulasi di memori browser) dan Mode Produksi (Supabase). |
+| Skema SQL, RLS, audit append-only, bucket privat, RPC impor transaksional | **Ditulis dan diuji** pada PostgreSQL nyata (PGlite) dengan stub `auth`/`storage`: 11 tes RLS + 8 tes RPC. |
+| Adaptor Supabase (login, baca/tulis, impor via RPC, dokumen + signed URL 60 dtk, peran pengguna, audit ekspor) | **Diimplementasikan; diuji dengan klien Supabase palsu** (20 tes). **Belum pernah dijalankan terhadap proyek Supabase sungguhan**: lakukan uji asap (bagian bawah) sebelum dipakai. |
+| SSO UNIPA | Belum. Menunggu detail penyedia identitas (OIDC/SAML). Tidak ada tombol SSO palsu. |
+| Verifikasi magic-bytes dokumen di server (Edge Function) | Belum; baru di klien. Bucket membatasi MIME & ukuran. |
+| Antivirus dokumen | Belum. |
+| Agregasi dashboard | Dihitung di klien dari seluruh baris yang boleh dilihat peran (dipaginasi per 1000). Untuk data sangat besar perlu view/RPC agregat. |
+| Penguncian optimistis (dua admin menyunting baris sama) | Belum; perubahan terakhir menang (tercatat di audit). |
 
-Mode demo ditandai "Data Simulasi" di topbar, login, dan dashboard. Seluruh nama prodi/fakultas/nomor SK/tanggal di mode demo fiktif (bukan data resmi UNIPA).
+Mode demo ditandai "Data Simulasi". Seluruh nama prodi/fakultas/nomor SK/tanggal di mode demo fiktif (bukan data resmi UNIPA).
 
 ## Menjalankan
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173 → pilih peran pada "Mode demo"
-npm test             # 45 tes unit/integrasi (termasuk RLS di PGlite)
+npm run dev          # http://localhost:5173
+npm test             # 73 tes (unit, UI, adaptor klien-palsu, RLS & RPC di PGlite)
 npm run build
-CHROMIUM_PATH=/path/ke/chromium npm run test:e2e   # 8 skenario E2E (Playwright)
+CHROMIUM_PATH=/path/ke/chromium npm run test:e2e   # 8 skenario E2E (Mode Demo)
 ```
 
-## Konfigurasi Supabase (untuk tahap berikutnya)
+## Mode Produksi (Supabase)
 
-1. Buat proyek Supabase; jalankan `supabase/migrations/0001_init_schema_rls.sql` (SQL editor atau `supabase db push`).
-2. Salin `.env.example` → `.env.local`, isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (anon key saja).
-3. **Jangan** menaruh service-role key di frontend. Pembuatan pengguna & penetapan peran pertama dilakukan lewat SQL/dasbor Supabase oleh pemilik proyek (akun baru otomatis tanpa peran = tanpa akses).
-4. Variabel lingkungan: lihat tabel di bawah.
+1. Buat proyek Supabase. Di SQL Editor jalankan **berurutan**: `supabase/migrations/0001_init_schema_rls.sql` lalu `0002_import_rpc.sql` (bucket privat `accreditation-docs` dibuat oleh migrasi).
+2. Authentication → Providers → Email: **matikan "Allow new users to sign up"** (akun dibuat admin proyek lewat dasbor: Authentication → Users → Add user).
+3. Authentication → URL Configuration: tambahkan `<alamat-aplikasi>/atur-ulang-sandi` ke Redirect URLs (untuk reset kata sandi).
+4. Salin `.env.example` → `.env.local`, isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (Project Settings → API; **anon key saja, jangan service-role key**). Restart `npm run dev`.
+5. Tetapkan **admin pertama** (akun baru otomatis tanpa peran = tanpa akses apa pun). Jalankan di SQL Editor (berjalan sebagai `postgres`, sehingga pemicu anti-ubah-diri-sendiri tidak menghalangi):
+
+```sql
+insert into public.user_roles (user_id, role)
+select id, 'admin' from public.profiles where email = 'admin@contoh.ac.id'
+on conflict (user_id) do update set role = excluded.role;
+```
+Setelah itu admin menetapkan peran pengguna lain dari halaman Pengguna & Hak Akses.
 
 | Variabel | Fungsi |
 |---|---|
 | `VITE_SUPABASE_URL` | URL proyek Supabase |
 | `VITE_SUPABASE_ANON_KEY` | Anon/public key (aman di klien; keamanan oleh RLS) |
+
+### Uji asap pada proyek sungguhan (belum dilakukan oleh pengembang)
+1. Login admin → data kosong tampil tanpa galat. 2. Impor `templates/faculties.csv` yang diisi, lalu prodi → cek Riwayat Impor dan ulangi file sama (harus "tidak berubah"). 3. Buat akun kaprodi, tetapkan prodi → login: hanya data prodinya; coba buka `/pengguna` (ditolak). 4. Unggah PDF → Buka (signed URL) → URL kedaluwarsa setelah 60 detik. 5. Akun tanpa peran → layar "tanpa akses". 6. Ekspor → muncul di audit.
 
 ## Aturan status masa berlaku (Asia/Jayapura, tanggal kalender)
 

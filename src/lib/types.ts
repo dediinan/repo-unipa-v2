@@ -29,7 +29,8 @@ export interface DocumentRec {
   uploaded_by: string;
   size: number;
   mime: string;
-  blob: Blob | null; // demo only; production uses private Storage bucket
+  blob?: Blob | null; // hanya mode demo
+  storage_path?: string; // produksi: objek di bucket privat
 }
 
 export type DatasetKey = 'faculties' | 'programs' | 'students' | 'lecturers' | 'accreditations';
@@ -52,11 +53,13 @@ export interface ImportJob {
   failure_reason?: string;
 }
 
-export interface AuditLog { id: string; at: string; actor: string; action: string; entity: string; detail: string }
+export interface AuditLog { id: string; at: string; actor: string; action: string; entity: string; entity_id?: string; detail: string }
 
 export interface AppUser {
   id: string; name: string; email: string; role: Role;
   faculty_id: string | null; program_id: string | null; active: boolean;
 }
+/** Baris daftar pengguna: akun baru bisa belum punya peran (role null = tanpa akses). */
+export type UserRow = Omit<AppUser, 'role'> & { role: Role | null };
 
 export type ValidityStatus = 'active' | 'expiring' | 'expired' | 'incomplete';

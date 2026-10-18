@@ -31,15 +31,15 @@ export default function Reports() {
 
   const filtersText = [fac && `fakultas=${s.facMap.get(fac)?.name}`, prog && `prodi=${s.progMap.get(prog)?.name}`, validity && ds === 'accreditations' && `status=${validity}`].filter(Boolean).join(', ');
 
-  const doExport = (kind: 'csv' | 'xlsx') => {
+  const doExport = async (kind: 'csv' | 'xlsx') => {
     if (rows.length === 0) { toast('error', t('rep.noRows')); return; }
     try {
       const file = `unipa_${ds}_${today}.${kind}`;
+      await logAudit('export', ds, `${file}; ${rows.length} baris; filter: ${filtersText || '-'}`); // dicatat dulu: bila gagal, ekspor tidak dilakukan
       const blob = kind === 'csv'
         ? new Blob(['﻿' + toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' })
         : new Blob([toXlsxBytes(ds, headers, rows) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       downloadBlob(blob, file);
-      logAudit('export', ds, `${file}; ${rows.length} baris; filter: ${filtersText || '-'}`);
       toast('success', t('rep.exported', { file, count: rows.length }));
     } catch (e) { toast('error', t('rep.fail', { reason: e instanceof Error ? e.message : String(e) })); }
   };
@@ -57,8 +57,8 @@ export default function Reports() {
       {filtersText && <p className="mb-2 text-sm">{t('rep.activeFilters', { f: filtersText })}</p>}
       <p className="mb-3 font-medium" data-testid="row-preview">{t('rep.preview', { count: rows.length })}</p>
       <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" disabled={rows.length === 0} title={rows.length === 0 ? t('rep.noRows') : undefined} onClick={() => doExport('csv')}>{t('rep.csv')}</button>
-        <button className="btn btn-primary" disabled={rows.length === 0} title={rows.length === 0 ? t('rep.noRows') : undefined} onClick={() => doExport('xlsx')}>{t('rep.xlsx')}</button>
+        <button className="btn btn-primary" disabled={rows.length === 0} title={rows.length === 0 ? t('rep.noRows') : undefined} onClick={() => void doExport('csv')}>{t('rep.csv')}</button>
+        <button className="btn btn-primary" disabled={rows.length === 0} title={rows.length === 0 ? t('rep.noRows') : undefined} onClick={() => void doExport('xlsx')}>{t('rep.xlsx')}</button>
       </div>
     </div>
   );

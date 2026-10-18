@@ -47,9 +47,9 @@ export default function Academic() {
       </div>) },
   ];
 
-  const submit = () => {
+  const submit = async () => {
     if (!form) return;
-    const r = upsertRecord(tab as DatasetKey, form.values);
+    const r = await upsertRecord(tab as DatasetKey, form.values);
     setConfirm(false);
     if (r.ok) { toast('success', t('acad.saved')); setForm(null); setErrs([]); } else setErrs(r.errors);
   };
@@ -93,7 +93,7 @@ export default function Academic() {
           </form>
         )}
       </Dialog>
-      <ConfirmDialog open={confirm} title={t('common.confirm')} body={t('acad.confirmSave')} onConfirm={submit} onClose={() => setConfirm(false)} />
+      <ConfirmDialog open={confirm} title={t('common.confirm')} body={t('acad.confirmSave')} onConfirm={() => void submit()} onClose={() => setConfirm(false)} />
     </div>
   );
 }

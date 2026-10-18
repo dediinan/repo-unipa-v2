@@ -6,7 +6,7 @@ import clsx from 'clsx';
 import { useStore } from '../lib/store';
 import { canAccessPage, type PageKey } from '../lib/permissions';
 import { setLang } from '../lib/i18n';
-import { DemoBadge } from './ui';
+import { DemoBadge, ErrorBox } from './ui';
 import { useScoped } from '../lib/selectors';
 
 export const NAV: { key: PageKey; path: string; icon: typeof Gauge }[] = [
@@ -25,7 +25,7 @@ function readCollapsed() { try { return localStorage.getItem('unipa.sidebarColla
 
 export default function Layout() {
   const { t, i18n } = useTranslation();
-  const { user, logout } = useStore();
+  const { user, logout, loadError, reload } = useStore();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [drawer, setDrawer] = useState(false);
   const [bell, setBell] = useState(false);
@@ -113,11 +113,11 @@ export default function Layout() {
           {user && (
             <div className="flex items-center gap-2">
               <div className="hidden text-right text-xs sm:block"><div className="font-medium">{user.name}</div><div className="text-slate-500">{t(`roles.${user.role}`)}</div></div>
-              <button className="btn btn-secondary" onClick={() => { logout(); nav('/masuk'); }}><LogOut className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">{t('common.logout')}</span><span className="sr-only sm:hidden">{t('common.logout')}</span></button>
+              <button className="btn btn-secondary" onClick={() => { void logout().then(() => nav('/masuk')); }}><LogOut className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">{t('common.logout')}</span><span className="sr-only sm:hidden">{t('common.logout')}</span></button>
             </div>
           )}
         </header>
-        <main id="main" className="min-w-0 flex-1 p-3 sm:p-4 lg:p-6"><Outlet /></main>
+        <main id="main" className="min-w-0 flex-1 p-3 sm:p-4 lg:p-6">{loadError && <div className="mb-3"><ErrorBox message={loadError} onRetry={() => void reload()} /></div>}<Outlet /></main>
       </div>
     </div>
   );
