@@ -1,9 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useStore, DemoProvider } from './lib/store';
+import { useStore } from './lib/store';
 import { SupabaseProvider } from './lib/supabaseStore';
-import { ModeProvider, useMode } from './lib/mode';
+import { ModeProvider, useMode, demoEnabled } from './lib/mode';
 import { canAccessPage, type PageKey } from './lib/permissions';
 import { ToastProvider, NoPermission, Loading, ErrorBox } from './components/ui';
 import Layout from './components/Layout';
@@ -46,10 +46,15 @@ function Gate({ page, children }: { page?: PageKey; children: ReactNode }) {
   return <>{children}</>;
 }
 
+// Hanya ada pada build uji (VITE_ENABLE_DEMO=true); pada build produksi cabang ini dibuang sehingga data demo tidak ikut terkirim.
+const DemoProvider = import.meta.env.VITE_ENABLE_DEMO === 'true'
+  ? lazy(() => import('./lib/demoProvider'))
+  : null;
+
 function Providers({ today, children }: { today?: string; children: ReactNode }) {
   const { mode } = useMode();
-  return mode === 'demo'
-    ? <DemoProvider key="demo" today={today}>{children}</DemoProvider>
+  return DemoProvider && demoEnabled() && mode === 'demo'
+    ? <Suspense fallback={<Loading />}><DemoProvider key="demo" today={today}>{children}</DemoProvider></Suspense>
     : <SupabaseProvider key="prod" today={today}>{children}</SupabaseProvider>;
 }
 

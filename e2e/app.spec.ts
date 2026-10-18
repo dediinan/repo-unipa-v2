@@ -2,9 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 const fx = (n: string) => `e2e/fixtures/${n}`;
+const DEMO_IDS: [RegExp, string][] = [[/Dosen/, 'u-dosen'], [/Dekan/, 'u-dekan'], [/Ketua/, 'u-kaprodi'], [/Admin/, 'u-admin']];
+// Mode demo hanya ada pada build uji dan tidak punya tombol di halaman masuk: sesi uji disemai lewat sessionStorage.
 async function login(page: Page, role: RegExp) {
+  const id = DEMO_IDS.find(([re]) => re.source === role.source)?.[1] ?? 'u-admin';
   await page.goto('/masuk');
-  await page.getByRole('button', { name: role }).click();
+  await expect(page.getByRole('button', { name: 'Masuk' })).toBeVisible();
+  await page.evaluate((u) => { sessionStorage.setItem('unipa.mode', 'demo'); sessionStorage.setItem('unipa.demoUser', u); }, id);
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 }
 const nav = (page: Page, name: RegExp) => page.getByRole('navigation', { name: 'Navigasi utama' }).first().getByRole('link', { name }).click();

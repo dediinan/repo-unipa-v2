@@ -78,6 +78,9 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
       if (user.role === 'admin') {
         const [profs, roles] = await Promise.all([fetchAll(client, 'profiles', 'id,full_name,email,active', 'email'), fetchAll(client, 'user_roles', 'user_id,role,faculty_id,program_id', 'user_id')]);
         data.users = mapUsers(profs, roles);
+        const inv = await client.from('user_invites').select('id,email,full_name,role,faculty_id,program_id').order('email');
+        if (inv.error) throw inv.error;
+        data.invites = ((inv.data ?? []) as Row[]).map((x) => ({ id: String(x.id), email: String(x.email), name: String(x.full_name ?? ''), role: x.role as Role, faculty_id: (x.faculty_id as string) ?? null, program_id: (x.program_id as string) ?? null }));
         const names = new Map(profs.map((x) => [String(x.id), String(x.full_name || x.email)]));
         const jobsRes = await client.from('import_jobs').select('*').order('created_at', { ascending: false }).limit(100);
         if (jobsRes.error) throw jobsRes.error;
@@ -124,7 +127,8 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
     if (!client) return 'Supabase belum dikonfigurasi.';
     const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/atur-ulang-sandi` });
     if (!error) return null; // Supabase menjawab sukses sama untuk surel terdaftar/tidak (tidak membocorkan keberadaan akun)
-    if (isNetwork(error)) return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.';
+    // Catatan: respons 429 dari gerbang Supabase kadang tanpa header CORS, sehingga browser melaporkannya sebagai "gagal terhubung".
+    if (isNetwork(error)) return 'Tidak dapat terhubung ke server, atau batas pengiriman surel tercapai. Periksa koneksi internet Anda, tunggu beberapa menit, lalu coba lagi satu kali.';
     const e = error as { status?: number; code?: string; message?: string };
     if (e.status === 429 || e.code === 'over_email_send_rate_limit' || /rate limit|too many|security purposes/i.test(e.message ?? '')) return 'Terlalu banyak permintaan surel. Tunggu beberapa menit lalu coba lagi.';
     return `Surel tidak dapat dikirim saat ini (${e.message ?? 'galat tidak diketahui'}). Periksa pengaturan surel (SMTP) di Supabase atau hubungi Admin.`; // galat server tidak bergantung pada ada/tidaknya akun
@@ -214,6 +218,27 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
     await load(true);
   };
 
+  const addUser: Ctx['addUser'] = async (nu) => {
+    const { c, u } = needAdmin();
+    const email = nu.email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Surel tidak valid.');
+    if (nu.role === 'dekan' && !nu.faculty_id) throw new Error('Pilih fakultas untuk peran Dekan.');
+    if ((nu.role === 'kaprodi' || nu.role === 'dosen') && !nu.program_id) throw new Error('Pilih program studi untuk peran ini.');
+    if (email === u.email.toLowerCase()) throw new Error('Tidak dapat mengubah peran sendiri.');
+    const { data: res, error } = await c.rpc('admin_add_user', { p_email: email, p_name: nu.name.trim(), p_role: nu.role, p_faculty: nu.role === 'dekan' ? nu.faculty_id : null, p_program: nu.role === 'kaprodi' || nu.role === 'dosen' ? nu.program_id : null });
+    if (error) throw new Error(friendlyError(error));
+    if (res !== 'assigned' && res !== 'pending') throw new Error('Penambahan pengguna tidak tersimpan.');
+    await load(true);
+    return res;
+  };
+  const removeInvite: Ctx['removeInvite'] = async (id) => {
+    const { c } = needAdmin();
+    const { data: rows, error } = await c.from('user_invites').delete().eq('id', id).select('id');
+    if (error) throw new Error(friendlyError(error));
+    if (!rows?.length) throw new Error('Pendaftaran tidak ditemukan atau tidak dapat dihapus.');
+    await load(true);
+  };
+
   const logAudit: Ctx['logAudit'] = async (action, entity, detail) => {
     if (!client || !user || action !== 'export') return; // aksi lain dicatat otomatis oleh trigger database
     const { error } = await client.rpc('log_export', { p_dataset: entity, p_detail: { detail } });
@@ -244,7 +269,7 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
     isDemo: false, today, loading: booting || st.loading || Boolean(userId && !st.user && !st.noAccess && !st.loadError), loadError: st.loadError, noAccess: st.noAccess,
     authAvailable: Boolean(client), authEmail: session?.user?.email ?? null, recovery,
     data, user, scope, importContext, reload, signIn, sendReset, setNewPassword, logout,
-    commitImport, updateAccreditation, addDocument, openDocument, setUserRole, setUserActive, logAudit, upsertRecord,
+    commitImport, updateAccreditation, addDocument, openDocument, setUserRole, setUserActive, addUser, removeInvite, logAudit, upsertRecord,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

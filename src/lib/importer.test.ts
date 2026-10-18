@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 const TODAY = '2026-10-18';
 const demo = buildDemoState(TODAY);
 const ctx = (over: Partial<ImportContext> = {}): ImportContext => ({ ...demo, scope: { all: true, facultyId: null, programId: null }, ...over });
-const full = () => ({ ...demo, documents: [], importJobs: [], audit: [] });
+const full = () => ({ ...demo, invites: [], documents: [], importJobs: [], audit: [] });
 
 describe('validasi file', () => {
   it('menolak format/ukuran', () => {

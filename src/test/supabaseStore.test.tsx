@@ -160,6 +160,27 @@ describe('SupabaseProvider (klien palsu)', () => {
     });
   });
 
+  describe('tambah pengguna (admin)', () => {
+    it('validasi di klien, memanggil RPC admin_add_user dengan argumen benar, dan memuat ulang pendaftaran menunggu', async () => {
+      const f = (await mount({ tables: base({ user_invites: [{ id: 'i1', email: 'tunggu@x.id', full_name: 'Tunggu', role: 'pimpinan', faculty_id: null, program_id: null }] }), rpc: { admin_add_user: () => ({ data: 'pending', error: null }) } }, ADMIN))!;
+      expect(ctx.data.invites).toEqual([{ id: 'i1', email: 'tunggu@x.id', name: 'Tunggu', role: 'pimpinan', faculty_id: null, program_id: null }]);
+      await expect(ctx.addUser({ email: 'salah', name: '', role: 'pimpinan', faculty_id: null, program_id: null })).rejects.toThrow(/Surel/);
+      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'dekan', faculty_id: null, program_id: null })).rejects.toThrow(/fakultas/i);
+      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'dosen', faculty_id: null, program_id: null })).rejects.toThrow(/program studi/i);
+      await expect(ctx.addUser({ email: 'ADMIN@x.id', name: '', role: 'dosen', faculty_id: null, program_id: 'p1' })).rejects.toThrow(/sendiri/);
+      expect(f.log.rpc.filter((c) => c.name === 'admin_add_user')).toHaveLength(0);
+      const r = await act(() => ctx.addUser({ email: '  Baru@X.id ', name: ' Bu Baru ', role: 'kaprodi', faculty_id: 'fA', program_id: 'p1' }));
+      expect(r).toBe('pending');
+      expect(f.log.rpc.find((c) => c.name === 'admin_add_user')?.args).toEqual({ p_email: 'baru@x.id', p_name: 'Bu Baru', p_role: 'kaprodi', p_faculty: null, p_program: 'p1' });
+    });
+    it('galat server ditampilkan, hasil tak dikenal ditolak; non-admin tidak dapat menambah', async () => {
+      await mount({ tables: base(), rpc: { admin_add_user: () => ({ data: null, error: { message: 'tidak berwenang', code: '42501' } }) } }, ADMIN);
+      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'pimpinan', faculty_id: null, program_id: null })).rejects.toThrow();
+      await mount({ tables: base() }, DEKAN);
+      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'pimpinan', faculty_id: null, program_id: null })).rejects.toThrow(/berwenang/);
+    });
+  });
+
   it('audit ekspor lewat RPC log_export; aksi lain tidak dikirim', async () => {
     const f = (await mount({ tables: base() }, ADMIN))!;
     await act(() => ctx.logAudit('export', 'students', 'f.csv; 3 baris'));

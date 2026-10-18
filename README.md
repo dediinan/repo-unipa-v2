@@ -71,3 +71,15 @@ Di halaman Impor, tombol **Template CSV / Template Excel** otomatis mengikuti da
 (kolom, wajib/opsional, format, contoh fiktif — bukan data resmi). Sheet `Petunjuk` diabaikan saat impor.
 Berkas statis juga tersedia di `templates/` (dibuat ulang dengan `npx tsx scripts/gen-templates.ts`).
 Excel tidak dapat memaksa validasi dropdown; validasi tetap dilakukan aplikasi saat pratinjau.
+
+## Halaman Masuk dan Mode Demo
+Halaman masuk tidak lagi menampilkan mode demo; hanya login Supabase. Kode demo hanya dikompilasi pada build uji
+(`VITE_ENABLE_DEMO=true`, dipakai tes otomatis). Hapus variabel itu di Vercel bila ada.
+
+## Tambah Pengguna (Admin)
+Menu **Pengguna dan Hak Akses** -> **Tambah pengguna** (surel, nama, peran, cakupan). Jalankan migrasi
+`supabase/migrations/0003_user_invites.sql` setelah 0001 dan 0002.
+- Akun login tidak dapat dibuat dari browser tanpa service-role key (tidak boleh ada di frontend). Buat akun di
+  Supabase -> Authentication -> Users (Add user / Invite).
+- Surel sudah punya akun: peran langsung berlaku. Belum: pendaftaran **menunggu** dan otomatis berlaku saat akun
+  dengan surel itu dibuat. Pendaftaran menunggu dapat dihapus Admin. Semua tercatat di audit log.

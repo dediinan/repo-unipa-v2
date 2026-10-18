@@ -7,6 +7,7 @@ export default defineConfig({
   server: { port: 5173 },
   test: {
     globals: true,
+    env: { VITE_ENABLE_DEMO: 'true' },
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],

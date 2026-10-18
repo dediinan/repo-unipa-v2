@@ -5,21 +5,33 @@ import i18n from '../lib/i18n';
 import App from '../App';
 
 const TODAY = '2026-10-18';
+// Mode demo hanya ada pada build uji dan tidak punya tombol di halaman masuk: sesi uji disemai lewat sessionStorage.
+const DEMO_IDS: [RegExp, string][] = [[/Dosen/, 'u-dosen'], [/Dekan/, 'u-dekan'], [/Ketua|Kaprodi/, 'u-kaprodi'], [/Pimpinan/, 'u-pimpinan'], [/Admin/, 'u-admin']];
 async function loginAs(label: RegExp) {
-  window.history.pushState({}, '', '/masuk');
-  const view = render(<App today={TODAY} />);
-  await userEvent.click(await screen.findByRole('button', { name: label }));
-  return view;
+  const id = DEMO_IDS.find(([re]) => re.source === label.source || re.test(label.source))?.[1] ?? 'u-admin';
+  sessionStorage.setItem('unipa.mode', 'demo'); sessionStorage.setItem('unipa.demoUser', id);
+  window.history.pushState({}, '', '/');
+  return render(<App today={TODAY} />);
 }
 beforeEach(async () => { sessionStorage.clear(); localStorage.clear(); await i18n.changeLanguage('id'); });
 
 describe('akses dan cakupan (UI)', () => {
-  it('tanpa login diarahkan ke halaman masuk; tombol produksi nonaktif dengan alasan; mode demo berlabel', async () => {
+  it('tanpa login diarahkan ke halaman masuk; tombol produksi nonaktif dengan alasan', async () => {
     window.history.pushState({}, '', '/akreditasi');
     render(<App today={TODAY} />);
     expect(await screen.findByText(/Autentikasi produksi belum dikonfigurasi/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled();
-    expect(screen.getAllByText('Data Simulasi').length).toBeGreaterThan(0);
+  });
+
+  it('build produksi (tanpa flag uji) tidak menampilkan mode demo di halaman masuk', async () => {
+    vi.stubEnv('VITE_ENABLE_DEMO', 'false');
+    window.history.pushState({}, '', '/masuk');
+    render(<App today={TODAY} />);
+    expect(await screen.findByRole('button', { name: 'Masuk' })).toBeInTheDocument();
+    expect(screen.queryByTestId('demo-entry')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Data Simulasi/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Masuk sebagai/ })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
   });
 
   it('dosen membuka /impor lewat URL langsung -> ditolak, menu admin tidak ada', async () => {
@@ -86,5 +98,30 @@ describe('template impor per dataset', () => {
     await userEvent.click(screen.getByTestId('tpl-xlsx'));
     expect(names).toEqual(['template_students.csv', 'template_students.xlsx']);
     click.mockRestore();
+  });
+});
+
+describe('tambah pengguna (admin, UI)', () => {
+  it('formulir memvalidasi, surel baru menunggu, surel yang sudah ada langsung berlaku, dan pendaftaran dapat dihapus', async () => {
+    await loginAs(/Admin/);
+    window.history.pushState({}, '', '/pengguna'); window.dispatchEvent(new PopStateEvent('popstate'));
+    await userEvent.click(await screen.findByTestId('add-user'));
+    const dlg = await screen.findByRole('dialog');
+    const save = within(dlg).getByRole('button', { name: 'Simpan pengguna' });
+    expect(save).toBeDisabled();
+    await userEvent.type(within(dlg).getByLabelText('Surel'), 'bukan-surel');
+    expect(within(dlg).getByRole('alert')).toHaveTextContent(/surel yang valid/);
+    await userEvent.clear(within(dlg).getByLabelText('Surel'));
+    await userEvent.type(within(dlg).getByLabelText('Surel'), 'baru@unipa.test');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Peran'), 'dekan');
+    expect(save).toBeDisabled(); // dekan wajib memilih fakultas
+    await userEvent.selectOptions(within(dlg).getByLabelText('Fakultas'), 'fac-A');
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+    const pend = await screen.findByTestId('pending-invites');
+    expect(await within(pend).findByText('baru@unipa.test')).toBeInTheDocument();
+    await userEvent.click(within(pend).getByRole('button', { name: /Hapus/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Konfirmasi' }));
+    await waitFor(() => expect(within(screen.getByTestId('pending-invites')).queryByText('baru@unipa.test')).not.toBeInTheDocument());
   });
 });
