@@ -52,7 +52,7 @@ Setelah itu admin menetapkan peran pengguna lain dari halaman Pengguna & Hak Aks
 `vercel.json` sudah disertakan: semua rute (mis. `/masuk`, `/atur-ulang-sandi`) diarahkan ke `index.html`. Tanpa ini, membuka tautan reset kata sandi atau memuat ulang halaman selain beranda menghasilkan 404. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di Vercel → Settings → Environment Variables, lalu redeploy (variabel `VITE_*` ditanam saat build).
 
 ### Uji asap pada proyek sungguhan (belum dilakukan oleh pengembang)
-1. Login admin → data kosong tampil tanpa galat. 2. Impor `templates/faculties.csv` yang diisi, lalu prodi → cek Riwayat Impor dan ulangi file sama (harus "tidak berubah"). 3. Buat akun kaprodi, tetapkan prodi → login: hanya data prodinya; coba buka `/pengguna` (ditolak). 4. Unggah PDF → Buka (signed URL) → URL kedaluwarsa setelah 60 detik. 5. Akun tanpa peran → layar "tanpa akses". 6. Ekspor → muncul di audit.
+1. Login admin → data kosong tampil tanpa galat. 2. Unduh Template Excel dari halaman Impor, isi, lalu impor Fakultas dan setelah itu Program studi → cek Riwayat Impor dan ulangi file sama (harus "tidak berubah"). 3. Buat akun kaprodi, tetapkan prodi → login: hanya data prodinya; coba buka `/pengguna` (ditolak). 4. Unggah PDF → Buka (signed URL) → URL kedaluwarsa setelah 60 detik. 5. Akun tanpa peran → layar "tanpa akses". 6. Ekspor → muncul di audit.
 
 ## Aturan status masa berlaku (Asia/Jayapura, tanggal kalender)
 
@@ -60,16 +60,16 @@ kosong/tidak valid → Data belum lengkap · akhir < hari ini → Kedaluwarsa ·
 Diuji pada 181/180/1/0/−1 hari (`src/lib/accreditation.test.ts`). Status proses perpanjangan disimpan terpisah.
 
 ## Template impor
-`templates/*.csv` (hanya header). Tanggal: `YYYY-MM-DD` atau `DD/MM/YYYY`. Wizard memberi nomor baris, kolom, dan pesan per kesalahan; baris invalid tidak diimpor diam-diam.
+Template Excel yang diunduh dari halaman Impor (sheet `Data` hanya header). Tanggal: `YYYY-MM-DD` atau `DD/MM/YYYY`. Wizard memberi nomor baris, kolom, dan pesan per kesalahan; baris invalid tidak diimpor diam-diam.
 
 ## Struktur
 `src/lib` (logika murni: status, importer, exporter, izin, store demo) · `src/pages` · `src/components` · `supabase/migrations` · `tests/sql` · `e2e`.
 
 ## Template Impor per Dataset
-Di halaman Impor, tombol **Template CSV / Template Excel** otomatis mengikuti dataset yang dipilih
+Di halaman Impor, tombol **Template Excel** otomatis mengikuti dataset yang dipilih
 (`template_<dataset>.csv|xlsx`). Berkas Excel berisi sheet `Data` (hanya header) dan sheet `Petunjuk`
 (kolom, wajib/opsional, format, contoh fiktif — bukan data resmi). Sheet `Petunjuk` diabaikan saat impor.
-Berkas statis juga tersedia di `templates/` (dibuat ulang dengan `npx tsx scripts/gen-templates.ts`).
+Hanya tersedia template Excel (tidak ada template CSV); berkas CSV tetap dapat diunggah saat impor.
 Excel tidak dapat memaksa validasi dropdown; validasi tetap dilakukan aplikasi saat pratinjau.
 
 ## Halaman Masuk dan Mode Demo
@@ -94,4 +94,4 @@ Setiap grafik punya tombol **Lihat tabel** (setara teks, tidak hanya warna). War
 ## Lembar Kode pada Template Excel
 Template Excel **Program Studi** memuat sheet `Kode Fakultas`; template **Mahasiswa**, **Dosen**, dan **Akreditasi** memuat sheet `Kode Prodi`
 (kode, nama, fakultas, jenjang). Isinya diambil dari master data saat tombol unduh ditekan, sehingga selalu terbaru; sheet ini dan `Petunjuk`
-diabaikan saat impor. Berkas statis di folder `templates/` tidak berisi data master (hanya header) karena dibuat tanpa koneksi data.
+diabaikan saat impor.

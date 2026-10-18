@@ -3,7 +3,7 @@ import { uid } from '../lib/store';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
-import { DATASETS, isHelperSheet, MAX_ROWS, autoMap, columnGuide, parseWorkbook, templateCsv, templateFileName, templateXlsx, unmappedHeaders, validateFileMeta, validateMapping, validateRows, type ParsedSheet, type ValidationResult } from '../lib/importer';
+import { DATASETS, isHelperSheet, MAX_ROWS, autoMap, columnGuide, parseWorkbook, templateFileName, templateXlsx, unmappedHeaders, validateFileMeta, validateMapping, validateRows, type ParsedSheet, type ValidationResult } from '../lib/importer';
 import type { DatasetKey, ImportJob } from '../lib/types';
 import { ConfirmDialog, ErrorBox, Field, PageHeader } from '../components/ui';
 import { downloadBlob } from '../lib/exporter';
@@ -81,7 +81,6 @@ export default function ImportWizard() {
     <div>
       <PageHeader title={t('imp.title')}>
         <div className="flex flex-wrap gap-2">
-          <button className="btn btn-secondary" data-testid="tpl-csv" onClick={() => downloadBlob(new Blob([templateCsv(dataset)], { type: 'text/csv' }), templateFileName(dataset, 'csv'))}>{t('imp.templateCsv', { name: dsName })}</button>
           <button className="btn btn-secondary" data-testid="tpl-xlsx" onClick={() => downloadBlob(new Blob([templateXlsx(dataset, lang, { faculties: data.faculties.map((f) => ({ code: f.code, name: f.name })), programs: data.programs.map((p) => ({ code: p.code, name: p.name, faculty: data.faculties.find((f) => f.id === p.faculty_id)?.name ?? '', level: p.level })) }) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), templateFileName(dataset, 'xlsx'))}>{t('imp.templateXlsx', { name: dsName })}</button>
         </div>
       </PageHeader>

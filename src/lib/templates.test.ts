@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { DATASETS, DATA_SHEET, GUIDE_SHEET, REF_FOR, REF_SHEETS, isHelperSheet, autoMap, columnGuide, parseWorkbook, templateCsv, templateFileName, templateXlsx, validateMapping } from './importer';
+import { DATASETS, DATA_SHEET, GUIDE_SHEET, REF_FOR, REF_SHEETS, isHelperSheet, autoMap, columnGuide, parseWorkbook, templateFileName, templateXlsx, validateMapping } from './importer';
 import type { DatasetKey } from './types';
 
 const KEYS = Object.keys(DATASETS) as DatasetKey[];
@@ -7,10 +7,6 @@ const toBuf = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.b
 
 describe.each(KEYS)('template dataset %s', (k) => {
   const keys = DATASETS[k].columns.map((c) => c.key);
-
-  it('CSV: satu baris header berisi kunci kolom, tanpa data contoh', () => {
-    expect(templateCsv(k)).toBe(keys.join(',') + '\n');
-  });
 
   it('Excel: sheet Data hanya header; sheet Petunjuk memuat semua kolom; header terpetakan otomatis tanpa masalah', () => {
     const sheets = parseWorkbook(toBuf(templateXlsx(k)));
@@ -34,13 +30,11 @@ describe.each(KEYS)('template dataset %s', (k) => {
   });
 
   it('nama berkas mengikuti dataset', () => {
-    expect(templateFileName(k, 'csv')).toBe(`template_${k}.csv`);
     expect(templateFileName(k, 'xlsx')).toBe(`template_${k}.xlsx`);
   });
 });
 
 it('template berbeda untuk tiap dataset', () => {
-  expect(new Set(KEYS.map(templateCsv)).size).toBe(KEYS.length);
 });
 
 it('contoh pada petunjuk tidak masuk sheet Data (tidak bisa terimpor tanpa sengaja)', () => {

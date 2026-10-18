@@ -254,12 +254,6 @@ export function validateRows(dataset: DatasetKey, dataRows: string[][], mapping:
   };
 }
 
-export function templateCsv(dataset: DatasetKey): string {
-  const spec = DATASETS[dataset];
-  const header = spec.columns.map((c) => c.key).join(',');
-  return header + '\n';
-}
-
 /* ---------- Template unduhan + petunjuk kolom ---------- */
 
 export const GUIDE_SHEET = 'Petunjuk';

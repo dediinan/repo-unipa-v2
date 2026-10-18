@@ -90,12 +90,13 @@ describe('template impor per dataset', () => {
   it('tombol unduh dan petunjuk kolom berganti sesuai dataset yang dipilih; berkas yang diunduh sesuai', async () => {
     await loginAs(/Admin/);
     window.history.pushState({}, '', '/impor'); window.dispatchEvent(new PopStateEvent('popstate'));
-    expect(await screen.findByTestId('tpl-csv')).toHaveTextContent('Template CSV: Program studi');
+    expect(await screen.findByTestId('tpl-xlsx')).toHaveTextContent('Template Excel: Program studi');
+    expect(screen.queryByTestId('tpl-csv')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Template CSV/)).not.toBeInTheDocument();
     const guide = () => screen.getByTestId('template-guide');
     expect(within(guide()).getByText('faculty_code')).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText('Jenis dataset'), 'students');
-    expect(screen.getByTestId('tpl-csv')).toHaveTextContent('Template CSV: Mahasiswa');
     expect(screen.getByTestId('tpl-xlsx')).toHaveTextContent('Template Excel: Mahasiswa');
     expect(within(guide()).getByText('nim')).toBeInTheDocument();
     expect(within(guide()).queryByText('faculty_code')).not.toBeInTheDocument();
@@ -104,9 +105,8 @@ describe('template impor per dataset', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
     (URL as unknown as { createObjectURL: () => string }).createObjectURL = () => 'blob:x';
     (URL as unknown as { revokeObjectURL: () => void }).revokeObjectURL = () => undefined;
-    await userEvent.click(screen.getByTestId('tpl-csv'));
     await userEvent.click(screen.getByTestId('tpl-xlsx'));
-    expect(names).toEqual(['template_students.csv', 'template_students.xlsx']);
+    expect(names).toEqual(['template_students.xlsx']);
     click.mockRestore();
   });
 });
