@@ -240,3 +240,39 @@ describe('ubah kode data akademik (UI)', () => {
     expect(within(screen.getByRole('table')).queryByText(oldCode)).not.toBeInTheDocument();
   });
 });
+
+describe('tanggal akreditasi DD/MM/YYYY', () => {
+  async function openEdit() {
+    await loginAs(/Admin/);
+    window.history.pushState({}, '', '/akreditasi'); window.dispatchEvent(new PopStateEvent('popstate'));
+    const table = await screen.findByRole('table');
+    await userEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('button', { name: /Detail/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Koreksi data/ }));
+    return screen.getByRole('dialog');
+  }
+  it('diketik/dipilih dalam DD/MM/YYYY, tersimpan sebagai tanggal yang sama, tampil DD/MM/YYYY; tanggal salah ditolak', async () => {
+    const dlg = await openEdit();
+    const start = within(dlg).getByLabelText(/^Mulai/); const end = within(dlg).getByLabelText(/^Berakhir/);
+    expect(start).toHaveAttribute('placeholder', 'DD/MM/YYYY');
+    await userEvent.clear(start); await userEvent.type(start, '15012024');
+    expect(start).toHaveValue('15/01/2024');
+    await userEvent.clear(end); await userEvent.type(end, '31022029'); // 31 Feb tidak ada
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Simpan' }));
+    expect(await within(dlg).findByText(/Tanggal tidak valid \(DD\/MM\/YYYY\)/)).toBeInTheDocument();
+    // pilih lewat kalender (input tanggal bawaan peramban)
+    const native = within(dlg).getByTestId('e-end-native') as HTMLInputElement;
+    const { fireEvent } = await import('@testing-library/react');
+    fireEvent.change(native, { target: { value: '2029-01-14' } });
+    expect(end).toHaveValue('14/01/2029');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Simpan' }));
+    await userEvent.click(within(await screen.findAllByRole('dialog').then((d) => d[d.length - 1])).getByRole('button', { name: 'Konfirmasi' }));
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByText('15/01/2024').length).toBeGreaterThan(0));
+    expect(within(screen.getByRole('table')).getAllByText('14/01/2029').length).toBeGreaterThan(0);
+  });
+  it('kolom dapat dikosongkan', async () => {
+    const dlg = await openEdit();
+    const start = within(dlg).getByLabelText(/^Mulai/);
+    await userEvent.clear(start);
+    expect(start).toHaveValue('');
+  });
+});

@@ -19,3 +19,13 @@ describe('urutan kode', () => {
     expect([...a].sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }))).toEqual(['1', '2', '3', '10', 'PS-101']);
   });
 });
+
+import { formatDMY, maskDMY, parseDMY } from './accreditation';
+describe('tanggal DD/MM/YYYY', () => {
+  it('format, parse, dan topeng ketikan', () => {
+    expect(formatDMY('2026-10-18')).toBe('18/10/2026'); expect(formatDMY(null)).toBe(''); expect(formatDMY('')).toBe('');
+    expect(parseDMY('18/10/2026')).toBe('2026-10-18');
+    expect(parseDMY('31/02/2026')).toBeNull(); expect(parseDMY('18/10/26')).toBeNull(); expect(parseDMY('2026-10-18')).toBeNull();
+    expect(maskDMY('18102026')).toBe('18/10/2026'); expect(maskDMY('181')).toBe('18/1'); expect(maskDMY('18/10/20xx26')).toBe('18/10/2026');
+  });
+});
