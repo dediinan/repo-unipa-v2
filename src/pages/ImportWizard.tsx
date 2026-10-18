@@ -3,7 +3,7 @@ import { uid } from '../lib/store';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
-import { DATASETS, MAX_ROWS, autoMap, parseWorkbook, templateCsv, unmappedHeaders, validateFileMeta, validateMapping, validateRows, type ParsedSheet, type ValidationResult } from '../lib/importer';
+import { DATASETS, GUIDE_SHEET, MAX_ROWS, autoMap, columnGuide, parseWorkbook, templateCsv, templateFileName, templateXlsx, unmappedHeaders, validateFileMeta, validateMapping, validateRows, type ParsedSheet, type ValidationResult } from '../lib/importer';
 import type { DatasetKey, ImportJob } from '../lib/types';
 import { ConfirmDialog, ErrorBox, Field, PageHeader } from '../components/ui';
 import { downloadBlob } from '../lib/exporter';
@@ -12,7 +12,7 @@ const KEYS = Object.keys(DATASETS) as DatasetKey[];
 const dsLabel = (t: (k: string) => string, k: DatasetKey) => t(`acad.${k === 'accreditations' ? 'program' : k}`);
 
 export default function ImportWizard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { importContext, commitImport } = useStore();
   const [dataset, setDataset] = useState<DatasetKey>('programs');
   const [fileName, setFileName] = useState('');
@@ -32,6 +32,9 @@ export default function ImportWizard() {
   const sheet = sheets[sheetIdx];
   const headers = sheet?.rows[0] ?? [];
   const spec = DATASETS[dataset];
+  const lang = i18n.language === 'en' ? 'en' : 'id';
+  const dsName = dataset === 'accreditations' ? t('nav.accreditation') : dsLabel(t, dataset);
+  const guide = columnGuide(dataset, lang);
 
   const reset = () => { setIdemKey(uid()); setCommitError(''); setFileName(''); setSheets([]); setSheetIdx(0); setMapping({}); setResult(null); setProblems([]); setFileError(''); setJob(null); setConfirm(false); };
 
@@ -41,7 +44,7 @@ export default function ImportWizard() {
     const m = validateFileMeta(f.name, f.size);
     if (m) { setFileError(m); return; }
     try {
-      const parsed = parseWorkbook(await f.arrayBuffer()).filter((s) => s.rows.length > 0);
+      const parsed = parseWorkbook(await f.arrayBuffer()).filter((s) => s.rows.length > 0 && s.name !== GUIDE_SHEET);
       if (!parsed.length) { setFileError(t('imp.noSheet')); return; }
       setFileName(f.name); setSheets(parsed); setSheetIdx(0); setMapping(autoMap(dataset, parsed[0].rows[0]));
     } catch (e) { setFileError(`File tidak dapat dibaca: ${e instanceof Error ? e.message : String(e)}`); }
@@ -77,7 +80,10 @@ export default function ImportWizard() {
   return (
     <div>
       <PageHeader title={t('imp.title')}>
-        <button className="btn btn-secondary" onClick={() => downloadBlob(new Blob([templateCsv(dataset)], { type: 'text/csv' }), `template_${dataset}.csv`)}>{t('imp.template')}</button>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-secondary" data-testid="tpl-csv" onClick={() => downloadBlob(new Blob([templateCsv(dataset)], { type: 'text/csv' }), templateFileName(dataset, 'csv'))}>{t('imp.templateCsv', { name: dsName })}</button>
+          <button className="btn btn-secondary" data-testid="tpl-xlsx" onClick={() => downloadBlob(new Blob([templateXlsx(dataset, lang) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), templateFileName(dataset, 'xlsx'))}>{t('imp.templateXlsx', { name: dsName })}</button>
+        </div>
       </PageHeader>
 
       {commitError && <div className="mb-3"><ErrorBox message={commitError} onRetry={result ? () => void run() : undefined} /></div>}
@@ -102,7 +108,16 @@ export default function ImportWizard() {
             {KEYS.map((k) => <option key={k} value={k}>{k === 'accreditations' ? t('nav.accreditation') : dsLabel(t, k)}</option>)}
           </select>
         </Field>
-        <p className="text-xs text-slate-600">{spec.columns.map((c) => `${c.key}${c.required ? '*' : ''}`).join(', ')}</p>
+        <div data-testid="template-guide" className="mt-2">
+          <h3 className="mb-1 text-sm font-semibold">{t('imp.guideTitle', { name: dsName })}</h3>
+          <div className="overflow-x-auto rounded border">
+            <table className="w-full min-w-max text-sm">
+              <thead className="bg-slate-50"><tr><th className="th">{t('imp.colName')}</th><th className="th">{t('imp.colReq')}</th><th className="th">{t('imp.colFormat')}</th><th className="th">{t('imp.colExample')}</th></tr></thead>
+              <tbody className="divide-y">{guide.map((g) => <tr key={g.key}><td className="td font-mono">{g.key}</td><td className="td">{g.required ? t('imp.yes') : t('imp.no')}</td><td className="td">{g.format}</td><td className="td font-mono">{g.example}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p className="mt-1 text-xs text-slate-600">{t('imp.guideNote')}</p>
+        </div>
       </section>
 
       <section className="card mb-3">

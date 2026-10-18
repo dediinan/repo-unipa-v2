@@ -259,3 +259,79 @@ export function templateCsv(dataset: DatasetKey): string {
   const header = spec.columns.map((c) => c.key).join(',');
   return header + '\n';
 }
+
+/* ---------- Template unduhan + petunjuk kolom ---------- */
+
+export const GUIDE_SHEET = 'Petunjuk';
+export const DATA_SHEET = 'Data';
+type Lang = 'id' | 'en';
+interface ColGuide { id: string; en: string; example: string }
+const TXT = { id: 'Teks. Format kolom sebagai Text di Excel agar angka 0 di depan tidak hilang.', en: 'Text. Format the column as Text in Excel so leading zeros are kept.' };
+
+/** Keterangan format dan contoh per kolom. Contoh hanya ilustrasi (bukan data resmi) dan TIDAK dimasukkan ke sheet Data. */
+const GUIDE: Record<DatasetKey, Record<string, ColGuide>> = {
+  faculties: {
+    code: { id: 'Teks unik per fakultas, tanpa spasi. Dipakai sebagai kunci; kode yang sudah ada akan diperbarui.', en: 'Unique text per faculty, no spaces. Used as the key; an existing code is updated.', example: 'FK-01' },
+    name: { id: 'Nama lengkap fakultas (maks. 200 karakter).', en: 'Full faculty name (max. 200 characters).', example: 'Fakultas Contoh' },
+  },
+  programs: {
+    code: { id: 'Teks unik per program studi. Dipakai sebagai kunci.', en: 'Unique text per study program. Used as the key.', example: 'PS-101' },
+    name: { id: 'Nama program studi.', en: 'Study program name.', example: 'Program Studi Contoh' },
+    faculty_code: { id: 'Kode fakultas yang SUDAH ada di sistem. Impor dataset Fakultas lebih dulu.', en: 'Code of a faculty that ALREADY exists. Import the Faculties dataset first.', example: 'FK-01' },
+    level: { id: 'Jenjang, mis. D3, S1, S2, S3 (boleh kosong).', en: 'Level, e.g. D3, S1, S2, S3 (may be empty).', example: 'S1' },
+  },
+  students: {
+    nim: { id: TXT.id + ' Dipakai sebagai kunci.', en: TXT.en + ' Used as the key.', example: '202001001' },
+    name: { id: 'Nama mahasiswa.', en: 'Student name.', example: 'Nama Contoh' },
+    program_code: { id: 'Kode prodi yang SUDAH ada di sistem dan berada dalam cakupan akses Anda.', en: 'Code of a program that ALREADY exists and is within your access scope.', example: 'PS-101' },
+    status: { id: 'Hanya "active" atau "inactive" (kosong = active).', en: 'Only "active" or "inactive" (empty = active).', example: 'active' },
+    entry_year: { id: 'Tahun 4 digit, mis. 2021 (boleh kosong).', en: '4-digit year, e.g. 2021 (may be empty).', example: '2021' },
+  },
+  lecturers: {
+    nidn: { id: TXT.id + ' Dipakai sebagai kunci.', en: TXT.en + ' Used as the key.', example: '0001018001' },
+    name: { id: 'Nama dosen.', en: 'Lecturer name.', example: 'Nama Contoh' },
+    program_code: { id: 'Kode prodi yang SUDAH ada di sistem dan berada dalam cakupan akses Anda.', en: 'Code of a program that ALREADY exists and is within your access scope.', example: 'PS-101' },
+  },
+  accreditations: {
+    program_code: { id: 'Kode prodi yang SUDAH ada di sistem.', en: 'Code of a program that ALREADY exists.', example: 'PS-101' },
+    agency: { id: 'Nama lembaga akreditasi.', en: 'Accreditation agency name.', example: 'Lembaga Contoh' },
+    rank: { id: 'Peringkat akreditasi sesuai SK.', en: 'Accreditation rank as stated in the decree.', example: 'Baik Sekali' },
+    start_date: { id: 'Tanggal YYYY-MM-DD atau DD/MM/YYYY. Kosong = "Data belum lengkap".', en: 'Date YYYY-MM-DD or DD/MM/YYYY. Empty = "Incomplete data".', example: '2024-01-15' },
+    end_date: { id: 'Tanggal YYYY-MM-DD atau DD/MM/YYYY. Tidak boleh sebelum tanggal mulai. Kosong = "Data belum lengkap".', en: 'Date YYYY-MM-DD or DD/MM/YYYY. Must not be before the start date. Empty = "Incomplete data".', example: '2029-01-14' },
+    sk_number: { id: 'Nomor SK akreditasi (boleh kosong).', en: 'Accreditation decree number (may be empty).', example: '123/SK/CONTOH/2024' },
+    renewal_status: { id: `Salah satu dari: ${RENEWAL_STATUSES.join(', ')} (boleh kosong).`, en: `One of: ${RENEWAL_STATUSES.join(', ')} (may be empty).`, example: RENEWAL_STATUSES[0] },
+  },
+};
+
+export interface GuideRow { key: string; label: string; required: boolean; format: string; example: string }
+export function columnGuide(dataset: DatasetKey, lang: Lang = 'id'): GuideRow[] {
+  return DATASETS[dataset].columns.map((c) => {
+    const g = GUIDE[dataset][c.key];
+    return { key: c.key, label: c.label, required: c.required, format: g?.[lang] ?? '', example: g?.example ?? '' };
+  });
+}
+
+export function templateFileName(dataset: DatasetKey, ext: 'csv' | 'xlsx'): string { return `template_${dataset}.${ext}`; }
+
+/** Berkas Excel: sheet "Data" hanya berisi header (siap diisi) + sheet "Petunjuk" (aturan kolom dan contoh). */
+export function templateXlsx(dataset: DatasetKey, lang: Lang = 'id'): Uint8Array {
+  const spec = DATASETS[dataset];
+  const guide = columnGuide(dataset, lang);
+  const id = lang === 'id';
+  const dataWs = XLSX.utils.aoa_to_sheet([spec.columns.map((c) => c.key)]);
+  dataWs['!cols'] = spec.columns.map((c) => ({ wch: Math.max(14, c.key.length + 4) }));
+  const aoa: string[][] = [
+    [id ? 'Petunjuk pengisian' : 'Filling instructions'],
+    [id ? 'Isi data pada sheet "Data" mulai baris 2. Jangan ubah nama kolom di baris 1 dan jangan mengubah urutan atau menghapus kolom wajib.' : 'Fill in data on the "Data" sheet from row 2. Do not rename the columns in row 1 or remove required columns.'],
+    [id ? 'Contoh di bawah hanya ilustrasi, bukan data resmi. Jangan disalin ke sheet "Data".' : 'The examples below are illustrations only, not official data. Do not copy them into the "Data" sheet.'],
+    [],
+    [id ? 'Kolom' : 'Column', id ? 'Wajib' : 'Required', id ? 'Format / keterangan' : 'Format / notes', id ? 'Contoh' : 'Example'],
+    ...guide.map((g) => [g.key, g.required ? (id ? 'Ya' : 'Yes') : (id ? 'Tidak' : 'No'), g.format, g.example]),
+  ];
+  const guideWs = XLSX.utils.aoa_to_sheet(aoa);
+  guideWs['!cols'] = [{ wch: 18 }, { wch: 8 }, { wch: 80 }, { wch: 26 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, dataWs, DATA_SHEET);
+  XLSX.utils.book_append_sheet(wb, guideWs, GUIDE_SHEET);
+  return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+}

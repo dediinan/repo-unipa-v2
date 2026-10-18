@@ -64,3 +64,10 @@ Diuji pada 181/180/1/0/−1 hari (`src/lib/accreditation.test.ts`). Status prose
 
 ## Struktur
 `src/lib` (logika murni: status, importer, exporter, izin, store demo) · `src/pages` · `src/components` · `supabase/migrations` · `tests/sql` · `e2e`.
+
+## Template Impor per Dataset
+Di halaman Impor, tombol **Template CSV / Template Excel** otomatis mengikuti dataset yang dipilih
+(`template_<dataset>.csv|xlsx`). Berkas Excel berisi sheet `Data` (hanya header) dan sheet `Petunjuk`
+(kolom, wajib/opsional, format, contoh fiktif — bukan data resmi). Sheet `Petunjuk` diabaikan saat impor.
+Berkas statis juga tersedia di `templates/` (dibuat ulang dengan `npx tsx scripts/gen-templates.ts`).
+Excel tidak dapat memaksa validasi dropdown; validasi tetap dilakukan aplikasi saat pratinjau.
