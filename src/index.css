@@ -23,13 +23,13 @@ body { @apply bg-slate-50 text-slate-900 antialiased; font-family: ui-sans-serif
 .auth-blob { position: absolute; z-index: -1; border-radius: 9999px; pointer-events: none; }
 .auth-blob-a { width: 26rem; height: 26rem; right: -9rem; bottom: -10rem; background: var(--p); opacity: 0.92; }
 .auth-blob-b { width: 9rem; height: 9rem; left: -3rem; top: 18%; background: #fff; opacity: 0.7; }
-.auth-card { width: 100%; max-width: 25rem; background: #fff; border-radius: 1.5rem; padding: 2rem 1.75rem 1.75rem; box-shadow: 0 1px 2px rgba(30, 21, 55, .06), 0 24px 48px -16px rgba(75, 42, 143, .28); }
+.auth-card { width: 100%; max-width: 25rem; background: linear-gradient(165deg, #F3EDFF 0%, #FBF6FF 42%, #FFF7D6 100%); border-radius: 1.5rem; padding: 2rem 1.75rem 1.75rem; box-shadow: 0 1px 2px rgba(30, 21, 55, .06), 0 24px 48px -16px rgba(75, 42, 143, .28); }
 .auth-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.75rem; }
 .auth-brand { display: flex; align-items: center; gap: 0.65rem; }
-.auth-logo { width: 2.75rem; height: 2.75rem; flex: none; object-fit: contain; }
+.auth-logo { width: 2.75rem; height: 2.75rem; flex: none; object-fit: contain; border-radius: 9999px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(75, 42, 143, .18); }
 .auth-mark { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 0.75rem; background: var(--p); color: var(--y); font-weight: 800; font-size: 1.1rem; }
 .auth-title { font-size: 0.95rem; font-weight: 700; line-height: 1.2; color: var(--p); letter-spacing: -0.005em; }
-.auth-lang select { border: 1px solid var(--line); background: #fff; border-radius: 9999px; padding: 0.3rem 0.7rem; font-size: 0.8rem; color: var(--ink); }
+.auth-lang select { border: 1px solid #DCD2F0; background: #fff; border-radius: 9999px; padding: 0.3rem 0.7rem; font-size: 0.8rem; color: var(--ink); }
 .auth-heading { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
 .auth-sub { margin-top: 0.4rem; font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
 .auth-note { display: flex; gap: 0.5rem; align-items: center; font-size: 0.8rem; line-height: 1.45; padding: 0.55rem 0.8rem; border-radius: 0.75rem; background: var(--y-soft); color: #4A3B00; margin-top: 1.25rem; }
