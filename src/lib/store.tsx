@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { Accreditation, AppUser, AuditLog, DatasetKey, DocumentRec, ImportJob, RenewalStatus, Role, UserInvite, UserRow } from './types';
+import type { Accreditation, AppUser, AuditLog, DatasetKey, DocumentRec, ImportJob, RenewalStatus, Role, UserRow } from './types';
 import type { DemoState } from './demoData';
 import type { Scope } from './permissions';
 import type { ValidationResult, ImportContext } from './importer';
@@ -7,13 +7,11 @@ import type { ValidationResult, ImportContext } from './importer';
 export const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export interface Full extends Omit<DemoState, 'users'> {
-  users: UserRow[]; invites: UserInvite[]; documents: DocumentRec[]; importJobs: ImportJob[]; audit: AuditLog[];
+  users: UserRow[]; documents: DocumentRec[]; importJobs: ImportJob[]; audit: AuditLog[];
 }
 export interface DocMeta { name: string; doc_type: string; program_id: string; accreditation_id: string | null }
 export type AccPatch = Partial<Pick<Accreditation, 'agency' | 'rank' | 'start_date' | 'end_date' | 'sk_number' | 'renewal_status'>>;
-export interface NewUser { email: string; name: string; role: Role; faculty_id: string | null; program_id: string | null }
-/** assigned = akun sudah ada, peran langsung berlaku; pending = menunggu akun login dibuat. */
-export type AddUserResult = 'assigned' | 'pending';
+export interface NewUser { email: string; name: string; password: string; confirm: string; role: Role; faculty_id: string | null; program_id: string | null }
 export type NoAccess = null | 'norole' | 'inactive';
 
 /** Kontrak data tunggal untuk mode demo (memori) dan produksi (Supabase). Semua aksi bersifat async. */
@@ -41,8 +39,8 @@ export interface Ctx {
   openDocument: (d: DocumentRec, mode: 'open' | 'download') => Promise<void>;
   setUserRole: (userId: string, role: Role, scope: { faculty_id: string | null; program_id: string | null }) => Promise<void>;
   setUserActive: (userId: string, active: boolean) => Promise<void>;
-  addUser: (u: NewUser) => Promise<AddUserResult>;
-  removeInvite: (inviteId: string) => Promise<void>;
+  /** Membuat akun login beserta kata sandi dan peran. Surel tidak boleh terdaftar dua kali (terutama pada peran yang sama). */
+  addUser: (u: NewUser) => Promise<void>;
   logAudit: (action: string, entity: string, detail: string) => Promise<void>;
   upsertRecord: (dataset: DatasetKey, values: Record<string, string>) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
 }
@@ -101,4 +99,21 @@ export function applyRows(d: Full, dataset: DatasetKey, v: ValidationResult): Fu
   return out;
 }
 
-export const EMPTY_FULL: Full = { faculties: [], programs: [], students: [], lecturers: [], accreditations: [], users: [], invites: [], documents: [], importJobs: [], audit: [] };
+export const EMPTY_FULL: Full = { faculties: [], programs: [], students: [], lecturers: [], accreditations: [], users: [], documents: [], importJobs: [], audit: [] };
+
+export const PASSWORD_MIN = 8;
+/** Validasi penambahan pengguna (dipakai mode demo dan produksi). Mengembalikan pesan galat atau null. */
+export function checkNewUser(u: NewUser, existing: UserRow[], roleLabel: (r: Role) => string): string | null {
+  const email = u.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'Surel tidak valid.';
+  if (u.password.length < PASSWORD_MIN) return `Kata sandi minimal ${PASSWORD_MIN} karakter.`;
+  if (u.password !== u.confirm) return 'Konfirmasi kata sandi tidak sama.';
+  if (u.role === 'dekan' && !u.faculty_id) return 'Pilih fakultas untuk peran Dekan.';
+  if ((u.role === 'kaprodi' || u.role === 'dosen') && !u.program_id) return 'Pilih program studi untuk peran ini.';
+  const dup = existing.find((x) => x.email.trim().toLowerCase() === email);
+  if (dup) {
+    if (dup.role === u.role) return `Surel ${email} sudah terdaftar dengan peran yang sama (${roleLabel(u.role)}). Tidak boleh ganda.`;
+    return dup.role ? `Surel ${email} sudah terdaftar dengan peran ${roleLabel(dup.role)}. Gunakan tombol Ubah peran.` : `Surel ${email} sudah memiliki akun tanpa peran. Gunakan tombol Ubah peran.`;
+  }
+  return null;
+}

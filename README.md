@@ -77,9 +77,11 @@ Halaman masuk tidak lagi menampilkan mode demo; hanya login Supabase. Kode demo 
 (`VITE_ENABLE_DEMO=true`, dipakai tes otomatis). Hapus variabel itu di Vercel bila ada.
 
 ## Tambah Pengguna (Admin)
-Menu **Pengguna dan Hak Akses** -> **Tambah pengguna** (surel, nama, peran, cakupan). Jalankan migrasi
-`supabase/migrations/0003_user_invites.sql` setelah 0001 dan 0002.
-- Akun login tidak dapat dibuat dari browser tanpa service-role key (tidak boleh ada di frontend). Buat akun di
-  Supabase -> Authentication -> Users (Add user / Invite).
-- Surel sudah punya akun: peran langsung berlaku. Belum: pendaftaran **menunggu** dan otomatis berlaku saat akun
-  dengan surel itu dibuat. Pendaftaran menunggu dapat dihapus Admin. Semua tercatat di audit log.
+Menu **Pengguna dan Hak Akses** -> **Tambah pengguna**: surel, nama, kata sandi (diketik 2x, ada tombol tampilkan/sembunyikan),
+peran, dan cakupan. Jalankan migrasi berurutan: `0001`, `0002`, `0003_user_invites.sql`, `0004_admin_create_user.sql`.
+- Akun dibuat di server lewat fungsi `admin_create_user` (hanya Admin; kunci service-role tidak ada di frontend) dan langsung dapat masuk.
+  Kata sandi disimpan sebagai hash bcrypt oleh Supabase Auth, tidak masuk audit log.
+- Satu surel hanya boleh terdaftar sekali: surel yang sama pada peran yang sama ditolak; pada peran berbeda diarahkan ke **Ubah peran**.
+- Fungsi menulis ke tabel internal `auth.users`/`auth.identities`; diuji pada PostgreSQL lokal (PGlite), belum pada Supabase live.
+  Bila login akun buatan gagal, buat akun lewat Supabase -> Authentication -> Users.
+- Daftar pengguna menampilkan nama, surel, peran, cakupan, dan status, dengan kotak pencarian.

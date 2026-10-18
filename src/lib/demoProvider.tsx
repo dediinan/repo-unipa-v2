@@ -5,7 +5,7 @@ import { todayJayapura } from './accreditation';
 import { scopeOf, programInScope } from './permissions';
 import { DATASETS, validateRows, type ImportContext } from './importer';
 import { useMode, readDemoUser } from './mode';
-import { StoreCtx, applyRows, uid, type AccPatch, type Ctx, type Full, type NewUser } from './store';
+import { StoreCtx, applyRows, uid, type AccPatch, checkNewUser, type Ctx, type Full } from './store';
 
 const NO_AUTH = async () => 'Autentikasi produksi tidak tersedia pada mode demo.';
 
@@ -13,7 +13,7 @@ const NO_AUTH = async () => 'Autentikasi produksi tidak tersedia pada mode demo.
 export default function DemoProvider({ children, today: todayOverride }: { children: ReactNode; today?: string }) {
   const { leaveDemo } = useMode();
   const today = todayOverride ?? todayJayapura();
-  const [data, setData] = useState<Full>(() => ({ ...buildDemoState(today), invites: [], documents: [], importJobs: [], audit: [] }));
+  const [data, setData] = useState<Full>(() => ({ ...buildDemoState(today), documents: [], importJobs: [], audit: [] }));
   const [userId, setUserId] = useState<string | null>(() => readDemoUser());
   const applied = useRef(new Map<string, ImportJob>());
 
@@ -98,24 +98,13 @@ export default function DemoProvider({ children, today: todayOverride }: { child
       return audit({ ...d, users: d.users.map((u) => (u.id === id ? { ...u, active } : u)) }, admin.name, 'account_status', 'profiles', `${old.email}: active ${old.active} → ${active}`, id);
     });
   };
-  const validateNew = (u: NewUser) => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.email.trim())) throw new Error('Surel tidak valid.');
-    if (u.role === 'dekan' && !u.faculty_id) throw new Error('Pilih fakultas untuk peran Dekan.');
-    if ((u.role === 'kaprodi' || u.role === 'dosen') && !u.program_id) throw new Error('Pilih program studi untuk peran ini.');
-  };
   const addUser: Ctx['addUser'] = async (u) => {
-    const admin = needAdmin(); validateNew(u);
-    const email = u.email.trim().toLowerCase();
-    const sc = { faculty_id: u.role === 'dekan' ? u.faculty_id : null, program_id: u.role === 'kaprodi' || u.role === 'dosen' ? u.program_id : null };
-    const existing = data.users.find((x) => x.email.toLowerCase() === email);
-    if (existing && existing.id === admin.id) throw new Error('Tidak dapat mengubah peran sendiri.');
-    if (existing) { await setUserRole(existing.id, u.role, sc); return 'assigned'; }
-    mutate((d) => audit({ ...d, invites: [...d.invites.filter((i) => i.email !== email), { id: uid(), email, name: u.name.trim(), role: u.role, ...sc }] }, admin.name, 'invite', 'user_invites', `${email}: ${u.role}`));
-    return 'pending';
-  };
-  const removeInvite: Ctx['removeInvite'] = async (id) => {
     const admin = needAdmin();
-    mutate((d) => { const i = d.invites.find((x) => x.id === id); return i ? audit({ ...d, invites: d.invites.filter((x) => x.id !== id) }, admin.name, 'invite_removed', 'user_invites', i.email, id) : d; });
+    const bad = checkNewUser(u, data.users, (r) => r);
+    if (bad) throw new Error(bad);
+    const email = u.email.trim().toLowerCase();
+    const nu: UserRow = { id: uid(), name: u.name.trim() || email, email, role: u.role, faculty_id: u.role === 'dekan' ? u.faculty_id : null, program_id: u.role === 'kaprodi' || u.role === 'dosen' ? u.program_id : null, active: true };
+    mutate((d) => audit({ ...d, users: [...d.users, nu] }, admin.name, 'create', 'users', `${email}: ${u.role}`, nu.id)); // kata sandi tidak disimpan pada mode uji
   };
   const logAudit: Ctx['logAudit'] = async (action, entity, detail) => { if (user) mutate((d) => audit(d, user.name, action, entity, detail)); };
 
@@ -138,7 +127,7 @@ export default function DemoProvider({ children, today: todayOverride }: { child
   const value: Ctx = {
     isDemo: true, today, loading: false, loadError: null, noAccess: null, authAvailable: false, authEmail: null, recovery: false,
     data, user, scope, importContext, reload: async () => {}, signIn: NO_AUTH, sendReset: NO_AUTH, setNewPassword: NO_AUTH, logout,
-    commitImport, updateAccreditation, addDocument, openDocument, setUserRole, setUserActive, addUser, removeInvite, logAudit, upsertRecord,
+    commitImport, updateAccreditation, addDocument, openDocument, setUserRole, setUserActive, addUser, logAudit, upsertRecord,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

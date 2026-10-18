@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabaseClient';
-import { EMPTY_FULL, StoreCtx, uid, type Ctx, type Full, type NoAccess } from './store';
+import { EMPTY_FULL, StoreCtx, checkNewUser, uid, type Ctx, type Full, type NoAccess } from './store';
 import { friendlyError, mapAccreditation, mapAudit, mapDocument, mapFaculty, mapImportError, mapImportJob, mapLecturer, mapProgram, mapStudent, mapUsers } from './dbMapping';
 import { todayJayapura } from './accreditation';
 import { scopeOf } from './permissions';
@@ -10,6 +10,7 @@ import { safeFileName } from './files';
 import type { AppUser, ImportJob, Role } from './types';
 
 type Row = Record<string, unknown>;
+const ROLE_LABEL: Record<Role, string> = { admin: 'Admin Akademik / BAAK', pimpinan: 'Pimpinan Universitas', dekan: 'Dekan / Pimpinan Fakultas', kaprodi: 'Ketua Program Studi', dosen: 'Dosen' };
 const PAGE = 1000;
 const DOC_BUCKET = 'accreditation-docs';
 const isNetwork = (e: unknown) => /failed to fetch|networkerror|load failed|fetch failed|AuthRetryableFetchError/i.test(`${(e as Error)?.name ?? ''} ${(e as Error)?.message ?? ''}`);
@@ -78,9 +79,6 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
       if (user.role === 'admin') {
         const [profs, roles] = await Promise.all([fetchAll(client, 'profiles', 'id,full_name,email,active', 'email'), fetchAll(client, 'user_roles', 'user_id,role,faculty_id,program_id', 'user_id')]);
         data.users = mapUsers(profs, roles);
-        const inv = await client.from('user_invites').select('id,email,full_name,role,faculty_id,program_id').order('email');
-        if (inv.error) throw inv.error;
-        data.invites = ((inv.data ?? []) as Row[]).map((x) => ({ id: String(x.id), email: String(x.email), name: String(x.full_name ?? ''), role: x.role as Role, faculty_id: (x.faculty_id as string) ?? null, program_id: (x.program_id as string) ?? null }));
         const names = new Map(profs.map((x) => [String(x.id), String(x.full_name || x.email)]));
         const jobsRes = await client.from('import_jobs').select('*').order('created_at', { ascending: false }).limit(100);
         if (jobsRes.error) throw jobsRes.error;
@@ -219,23 +217,11 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
   };
 
   const addUser: Ctx['addUser'] = async (nu) => {
-    const { c, u } = needAdmin();
-    const email = nu.email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Surel tidak valid.');
-    if (nu.role === 'dekan' && !nu.faculty_id) throw new Error('Pilih fakultas untuk peran Dekan.');
-    if ((nu.role === 'kaprodi' || nu.role === 'dosen') && !nu.program_id) throw new Error('Pilih program studi untuk peran ini.');
-    if (email === u.email.toLowerCase()) throw new Error('Tidak dapat mengubah peran sendiri.');
-    const { data: res, error } = await c.rpc('admin_add_user', { p_email: email, p_name: nu.name.trim(), p_role: nu.role, p_faculty: nu.role === 'dekan' ? nu.faculty_id : null, p_program: nu.role === 'kaprodi' || nu.role === 'dosen' ? nu.program_id : null });
-    if (error) throw new Error(friendlyError(error));
-    if (res !== 'assigned' && res !== 'pending') throw new Error('Penambahan pengguna tidak tersimpan.');
-    await load(true);
-    return res;
-  };
-  const removeInvite: Ctx['removeInvite'] = async (id) => {
     const { c } = needAdmin();
-    const { data: rows, error } = await c.from('user_invites').delete().eq('id', id).select('id');
+    const bad = checkNewUser(nu, data.users, (r) => ROLE_LABEL[r]);
+    if (bad) throw new Error(bad);
+    const { error } = await c.rpc('admin_create_user', { p_email: nu.email.trim().toLowerCase(), p_name: nu.name.trim(), p_password: nu.password, p_role: nu.role, p_faculty: nu.role === 'dekan' ? nu.faculty_id : null, p_program: nu.role === 'kaprodi' || nu.role === 'dosen' ? nu.program_id : null });
     if (error) throw new Error(friendlyError(error));
-    if (!rows?.length) throw new Error('Pendaftaran tidak ditemukan atau tidak dapat dihapus.');
     await load(true);
   };
 
@@ -269,7 +255,7 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
     isDemo: false, today, loading: booting || st.loading || Boolean(userId && !st.user && !st.noAccess && !st.loadError), loadError: st.loadError, noAccess: st.noAccess,
     authAvailable: Boolean(client), authEmail: session?.user?.email ?? null, recovery,
     data, user, scope, importContext, reload, signIn, sendReset, setNewPassword, logout,
-    commitImport, updateAccreditation, addDocument, openDocument, setUserRole, setUserActive, addUser, removeInvite, logAudit, upsertRecord,
+    commitImport, updateAccreditation, addDocument, openDocument, setUserRole, setUserActive, addUser, logAudit, upsertRecord,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

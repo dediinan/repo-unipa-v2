@@ -161,23 +161,35 @@ describe('SupabaseProvider (klien palsu)', () => {
   });
 
   describe('tambah pengguna (admin)', () => {
-    it('validasi di klien, memanggil RPC admin_add_user dengan argumen benar, dan memuat ulang pendaftaran menunggu', async () => {
-      const f = (await mount({ tables: base({ user_invites: [{ id: 'i1', email: 'tunggu@x.id', full_name: 'Tunggu', role: 'pimpinan', faculty_id: null, program_id: null }] }), rpc: { admin_add_user: () => ({ data: 'pending', error: null }) } }, ADMIN))!;
-      expect(ctx.data.invites).toEqual([{ id: 'i1', email: 'tunggu@x.id', name: 'Tunggu', role: 'pimpinan', faculty_id: null, program_id: null }]);
-      await expect(ctx.addUser({ email: 'salah', name: '', role: 'pimpinan', faculty_id: null, program_id: null })).rejects.toThrow(/Surel/);
-      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'dekan', faculty_id: null, program_id: null })).rejects.toThrow(/fakultas/i);
-      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'dosen', faculty_id: null, program_id: null })).rejects.toThrow(/program studi/i);
-      await expect(ctx.addUser({ email: 'ADMIN@x.id', name: '', role: 'dosen', faculty_id: null, program_id: 'p1' })).rejects.toThrow(/sendiri/);
-      expect(f.log.rpc.filter((c) => c.name === 'admin_add_user')).toHaveLength(0);
-      const r = await act(() => ctx.addUser({ email: '  Baru@X.id ', name: ' Bu Baru ', role: 'kaprodi', faculty_id: 'fA', program_id: 'p1' }));
-      expect(r).toBe('pending');
-      expect(f.log.rpc.find((c) => c.name === 'admin_add_user')?.args).toEqual({ p_email: 'baru@x.id', p_name: 'Bu Baru', p_role: 'kaprodi', p_faculty: null, p_program: 'p1' });
+    const nu = (o: Partial<Parameters<Ctx['addUser']>[0]> = {}) => ({ email: 'baru@x.id', name: ' Bu Baru ', password: 'rahasia123', confirm: 'rahasia123', role: 'kaprodi' as const, faculty_id: 'fA', program_id: 'p1', ...o });
+    it('validasi di klien (surel, sandi min 8, konfirmasi sama, cakupan) sebelum memanggil server', async () => {
+      const f = (await mount({ tables: base() }, ADMIN))!;
+      await expect(ctx.addUser(nu({ email: 'salah' }))).rejects.toThrow(/Surel/);
+      await expect(ctx.addUser(nu({ password: 'pendek', confirm: 'pendek' }))).rejects.toThrow(/minimal 8/);
+      await expect(ctx.addUser(nu({ confirm: 'beda-beda-1' }))).rejects.toThrow(/Konfirmasi/);
+      await expect(ctx.addUser(nu({ role: 'dekan', faculty_id: null }))).rejects.toThrow(/fakultas/i);
+      await expect(ctx.addUser(nu({ role: 'dosen', program_id: null }))).rejects.toThrow(/program studi/i);
+      expect(f.log.rpc.filter((c) => c.name === 'admin_create_user')).toHaveLength(0);
     });
-    it('galat server ditampilkan, hasil tak dikenal ditolak; non-admin tidak dapat menambah', async () => {
-      await mount({ tables: base(), rpc: { admin_add_user: () => ({ data: null, error: { message: 'tidak berwenang', code: '42501' } }) } }, ADMIN);
-      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'pimpinan', faculty_id: null, program_id: null })).rejects.toThrow();
-      await mount({ tables: base() }, DEKAN);
-      await expect(ctx.addUser({ email: 'a@x.id', name: '', role: 'pimpinan', faculty_id: null, program_id: null })).rejects.toThrow(/berwenang/);
+    it('surel yang sama pada peran yang sama ditolak; peran berbeda / tanpa peran diarahkan ke Ubah peran', async () => {
+      const f = (await mount({ tables: base() }, ADMIN))!;
+      await expect(ctx.addUser(nu({ email: 'DEKAN@x.id', role: 'dekan', faculty_id: 'fA' }))).rejects.toThrow(/peran yang sama/);
+      await expect(ctx.addUser(nu({ email: 'dekan@x.id', role: 'pimpinan' }))).rejects.toThrow(/Ubah peran/);
+      await expect(ctx.addUser(nu({ email: 'new@x.id', role: 'pimpinan' }))).rejects.toThrow(/Ubah peran/);
+      expect(f.log.rpc.filter((c) => c.name === 'admin_create_user')).toHaveLength(0);
+    });
+    it('memanggil RPC admin_create_user dengan argumen benar (surel dinormalkan) lalu memuat ulang; galat server ditampilkan', async () => {
+      const f = (await mount({ tables: base(), rpc: { admin_create_user: () => ({ data: 'id-baru', error: null }) } }, ADMIN))!;
+      await act(() => ctx.addUser(nu({ email: '  Baru@X.id ' })));
+      expect(f.log.rpc.find((c) => c.name === 'admin_create_user')?.args).toEqual({ p_email: 'baru@x.id', p_name: 'Bu Baru', p_password: 'rahasia123', p_role: 'kaprodi', p_faculty: null, p_program: 'p1' });
+      const g = (await mount({ tables: base(), rpc: { admin_create_user: () => ({ data: null, error: { message: 'tidak berwenang', code: '42501' } }) } }, ADMIN))!;
+      await expect(ctx.addUser(nu())).rejects.toThrow(/berwenang/);
+      expect(g.log.rpc).toHaveLength(1);
+    });
+    it('non-admin tidak dapat menambah pengguna', async () => {
+      const f = (await mount({ tables: base() }, DEKAN))!;
+      await expect(ctx.addUser(nu())).rejects.toThrow(/berwenang/);
+      expect(f.log.rpc.filter((c) => c.name === 'admin_create_user')).toHaveLength(0);
     });
   });
 

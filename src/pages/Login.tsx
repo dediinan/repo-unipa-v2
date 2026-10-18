@@ -43,8 +43,8 @@ export default function Login() {
       <section className="auth-card" aria-labelledby="prod">
         <div className="auth-top">
           <div className="auth-brand">
-            <span className="auth-mark" aria-hidden="true">U</span>
-            <h1 className="auth-title">{t('app.title')}</h1>
+            <img className="auth-logo" src="/logo-unipa.png" alt={t('login.logoAlt')} width="44" height="44" />
+            <h1 className="auth-title">{t('login.brand')}</h1>
           </div>
           <div className="auth-lang">
             <select aria-label={t('common.language')} value={i18n.language} onChange={(e) => setLang(e.target.value as 'id' | 'en')}>
@@ -54,9 +54,7 @@ export default function Login() {
         </div>
         <h2 id="prod" className="auth-heading">{t('login.prodTitle')}</h2>
         <p className="auth-sub">{t('login.tagline')}</p>
-        {!authAvailable
-          ? <p role="note" className="auth-note auth-note-warn">{t('login.prodDisabled')}</p>
-          : <p role="note" className="auth-note"><span className="auth-dot" aria-hidden="true" />{t('auth.prodReady')}</p>}
+        {!authAvailable && <p role="note" className="auth-note auth-note-warn">{t('login.prodDisabled')}</p>}
         <form onSubmit={(e) => void submit(e)} noValidate>
           <label className="auth-label" htmlFor="email">{t('login.email')}</label>
           <input id="email" className="auth-input" type="email" autoComplete="username" disabled={!authAvailable || busy} value={email} onChange={(e) => setEmail(e.target.value)} />

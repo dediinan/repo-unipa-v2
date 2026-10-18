@@ -60,8 +60,6 @@ export interface AppUser {
   faculty_id: string | null; program_id: string | null; active: boolean;
 }
 /** Baris daftar pengguna: akun baru bisa belum punya peran (role null = tanpa akses). */
-/** Pendaftaran pengguna yang menunggu akun login dibuat; otomatis berlaku saat akun dengan surel itu muncul. */
-export interface UserInvite { id: string; email: string; name: string; role: Role; faculty_id: string | null; program_id: string | null }
 export type UserRow = Omit<AppUser, 'role'> & { role: Role | null };
 
 export type ValidityStatus = 'active' | 'expiring' | 'expired' | 'incomplete';

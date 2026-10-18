@@ -34,6 +34,16 @@ describe('akses dan cakupan (UI)', () => {
     vi.unstubAllEnvs();
   });
 
+  it('halaman masuk: merek DASHBOARD UNIPA, logo UNIPA, judul "Masuk dengan email UNIPA", tanpa kalimat status koneksi', async () => {
+    window.history.pushState({}, '', '/masuk');
+    render(<App today={TODAY} />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'DASHBOARD UNIPA' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Masuk dengan email UNIPA' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Logo Universitas Papua' })).toHaveAttribute('src', '/logo-unipa.png');
+    expect(screen.queryByText(/Terhubung ke Supabase/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Masuk dengan akun yang dibuat Admin/)).not.toBeInTheDocument();
+  });
+
   it('dosen membuka /impor lewat URL langsung -> ditolak, menu admin tidak ada', async () => {
     await loginAs(/Dosen/);
     expect(await screen.findByText(/Sebagai dosen/)).toBeInTheDocument();
@@ -102,26 +112,45 @@ describe('template impor per dataset', () => {
 });
 
 describe('tambah pengguna (admin, UI)', () => {
-  it('formulir memvalidasi, surel baru menunggu, surel yang sudah ada langsung berlaku, dan pendaftaran dapat dihapus', async () => {
+  it('daftar menampilkan semua pengguna dengan surel dan peran; formulir: sandi 2x, tampil/sembunyi, surel ganda ditolak', async () => {
     await loginAs(/Admin/);
     window.history.pushState({}, '', '/pengguna'); window.dispatchEvent(new PopStateEvent('popstate'));
-    await userEvent.click(await screen.findByTestId('add-user'));
+    const table = await screen.findByTestId('user-table');
+    expect(within(table).getByText('dekan.a@simulasi.invalid')).toBeInTheDocument();
+    expect(within(table).getAllByText('Dosen').length).toBeGreaterThan(0);
+    const n = within(table).getAllByRole('row').length - 1;
+    expect(screen.getByTestId('user-count')).toHaveTextContent(`${n} pengguna`);
+    await userEvent.type(screen.getByRole('searchbox'), 'kaprodi.a1');
+    expect(screen.getByTestId('user-count')).toHaveTextContent('1 pengguna');
+    await userEvent.clear(screen.getByRole('searchbox'));
+
+    await userEvent.click(screen.getByTestId('add-user'));
     const dlg = await screen.findByRole('dialog');
     const save = within(dlg).getByRole('button', { name: 'Simpan pengguna' });
     expect(save).toBeDisabled();
-    await userEvent.type(within(dlg).getByLabelText('Surel'), 'bukan-surel');
-    expect(within(dlg).getByRole('alert')).toHaveTextContent(/surel yang valid/);
+    const pw = within(dlg).getByLabelText('Kata sandi'), pw2 = within(dlg).getByLabelText('Ulangi kata sandi');
+    expect(pw).toHaveAttribute('type', 'password'); expect(pw2).toHaveAttribute('type', 'password');
+    await userEvent.type(pw, 'rahasia123');
+    await userEvent.type(pw2, 'rahasia124');
+    expect(within(dlg).getByText('Kata sandi tidak sama.')).toBeInTheDocument();
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Tampilkan kata sandi' }));
+    expect(pw).toHaveAttribute('type', 'text'); expect(pw2).toHaveAttribute('type', 'text');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Sembunyikan kata sandi' }));
+    expect(pw).toHaveAttribute('type', 'password');
+    await userEvent.clear(pw2); await userEvent.type(pw2, 'rahasia123');
+
+    await userEvent.type(within(dlg).getByLabelText('Surel'), 'dosen.a1@simulasi.invalid');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Peran'), 'dosen');
+    await userEvent.selectOptions(within(dlg).getByLabelText('Program studi'), 'prog-A1');
+    expect(within(dlg).getByText(/sudah terdaftar \(Dosen\)/)).toBeInTheDocument(); // surel sama pada peran sama
+    expect(save).toBeDisabled();
+
     await userEvent.clear(within(dlg).getByLabelText('Surel'));
     await userEvent.type(within(dlg).getByLabelText('Surel'), 'baru@unipa.test');
-    await userEvent.selectOptions(within(dlg).getByLabelText('Peran'), 'dekan');
-    expect(save).toBeDisabled(); // dekan wajib memilih fakultas
-    await userEvent.selectOptions(within(dlg).getByLabelText('Fakultas'), 'fac-A');
+    await userEvent.type(within(dlg).getByLabelText('Nama lengkap'), 'Bu Baru');
     expect(save).toBeEnabled();
     await userEvent.click(save);
-    const pend = await screen.findByTestId('pending-invites');
-    expect(await within(pend).findByText('baru@unipa.test')).toBeInTheDocument();
-    await userEvent.click(within(pend).getByRole('button', { name: /Hapus/ }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Konfirmasi' }));
-    await waitFor(() => expect(within(screen.getByTestId('pending-invites')).queryByText('baru@unipa.test')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('user-count')).toHaveTextContent(`${n + 1} pengguna`));
+    expect(within(screen.getByTestId('user-table')).getByText('baru@unipa.test')).toBeInTheDocument();
   });
 });
