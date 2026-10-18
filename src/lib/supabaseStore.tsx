@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from './supabaseClient';
-import { EMPTY_FULL, StoreCtx, checkNewUser, uid, type Ctx, type Full, type NoAccess } from './store';
+import { EMPTY_FULL, KEY_FIELD, KEY_LABEL, StoreCtx, checkNewUser, uid, type Ctx, type Full, type NoAccess } from './store';
 import { friendlyError, mapAccreditation, mapAudit, mapDocument, mapFaculty, mapImportError, mapImportJob, mapLecturer, mapProgram, mapStudent, mapUsers } from './dbMapping';
 import { todayJayapura } from './accreditation';
 import { scopeOf } from './permissions';
@@ -231,7 +231,7 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
     if (error) throw new Error(friendlyError(error));
   };
 
-  const upsertRecord: Ctx['upsertRecord'] = async (dataset, values) => {
+  const upsertRecord: Ctx['upsertRecord'] = async (dataset, values, originalKey) => {
     if (!client || !user || user.role !== 'admin') return { ok: false, errors: ['Tidak berwenang.'] };
     if (dataset === 'accreditations') return { ok: false, errors: ['Gunakan impor atau koreksi pada halaman Monitoring Akreditasi.'] };
     const cols = DATASETS[dataset].columns;
@@ -239,12 +239,22 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
     const errs = v.errors.filter((e) => e.severity === 'error').map((e) => `${e.column}: ${e.message}`);
     if (errs.length) return { ok: false, errors: errs };
     const x = v.rows[0].values;
+    const kf = KEY_FIELD[dataset];
+    const rename = !!originalKey && originalKey !== x[kf];
+    if (rename) {
+      const taken = { faculties: data.faculties.some((f) => f.code === x.code), programs: data.programs.some((p) => p.code === x.code), students: data.students.some((s) => s.nim === x.nim), lecturers: data.lecturers.some((l) => l.nidn === x.nidn) }[dataset];
+      if (taken) return { ok: false, errors: [`${KEY_LABEL[dataset]} "${x[kf]}" sudah dipakai data lain.`] };
+    }
     const progId = () => data.programs.find((p) => p.code === x.program_code)?.id;
-    let res;
-    if (dataset === 'faculties') res = await client.from('faculties').upsert({ code: x.code, name: x.name }, { onConflict: 'code' }).select('id');
-    else if (dataset === 'programs') res = await client.from('programs').upsert({ code: x.code, name: x.name, faculty_id: data.faculties.find((f) => f.code === x.faculty_code)?.id, level: x.level || 'S1' }, { onConflict: 'code' }).select('id');
-    else if (dataset === 'students') res = await client.from('students').upsert({ nim: x.nim, full_name: x.name, program_id: progId(), status: x.status || 'active', entry_year: x.entry_year ? Number(x.entry_year) : null }, { onConflict: 'nim' }).select('id');
-    else res = await client.from('lecturers').upsert({ nidn: x.nidn, full_name: x.name, program_id: progId() }, { onConflict: 'nidn' }).select('id');
+    const col = { faculties: 'code', programs: 'code', students: 'nim', lecturers: 'nidn' }[dataset];
+    const payload: Record<string, unknown> = dataset === 'faculties' ? { code: x.code, name: x.name }
+      : dataset === 'programs' ? { code: x.code, name: x.name, faculty_id: data.faculties.find((f) => f.code === x.faculty_code)?.id, level: x.level || 'S1' }
+      : dataset === 'students' ? { nim: x.nim, full_name: x.name, program_id: progId(), status: x.status || 'active', entry_year: x.entry_year ? Number(x.entry_year) : null }
+      : { nidn: x.nidn, full_name: x.name, program_id: progId() };
+    const table = dataset;
+    const res = rename
+      ? await client.from(table).update(payload).eq(col, originalKey!).select('id') // ubah kode: perbarui baris yang sama (tidak membuat baris baru)
+      : await client.from(table).upsert(payload, { onConflict: col }).select('id');
     if (res.error) return { ok: false, errors: [friendlyError(res.error)] };
     if (!res.data?.length) return { ok: false, errors: ['Data tidak tersimpan (tidak berwenang).'] };
     await load(true);

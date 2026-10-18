@@ -42,7 +42,7 @@ export interface Ctx {
   /** Membuat akun login beserta kata sandi dan peran. Surel tidak boleh terdaftar dua kali (terutama pada peran yang sama). */
   addUser: (u: NewUser) => Promise<void>;
   logAudit: (action: string, entity: string, detail: string) => Promise<void>;
-  upsertRecord: (dataset: DatasetKey, values: Record<string, string>) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
+  upsertRecord: (dataset: DatasetKey, values: Record<string, string>, originalKey?: string) => Promise<{ ok: true } | { ok: false; errors: string[] }>;
 }
 
 export const StoreCtx = createContext<Ctx | null>(null);
@@ -117,3 +117,7 @@ export function checkNewUser(u: NewUser, existing: UserRow[], roleLabel: (r: Rol
   }
   return null;
 }
+
+/** Kolom kunci tiap dataset (dipakai untuk ubah kode/NIM/NIDN). */
+export const KEY_FIELD: Record<'faculties' | 'programs' | 'students' | 'lecturers', string> = { faculties: 'code', programs: 'code', students: 'nim', lecturers: 'nidn' };
+export const KEY_LABEL: Record<'faculties' | 'programs' | 'students' | 'lecturers', string> = { faculties: 'Kode fakultas', programs: 'Kode program studi', students: 'NIM', lecturers: 'NIDN' };

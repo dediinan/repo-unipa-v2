@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table';
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, Loader2, XCircle, Clock, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, CalendarDays, ArrowUp, CheckCircle2, Circle, Loader2, XCircle, Clock, X } from 'lucide-react';
 import clsx from 'clsx';
 import type { ValidityStatus } from '../lib/types';
 import { useStore } from '../lib/store';
+import { formatDMY, maskDMY, parseDMY } from '../lib/accreditation';
 
 /* ---------- Status badges: teks + ikon + warna (warna bukan satu-satunya pembeda) ---------- */
 const STATUS_STYLE: Record<ValidityStatus, { cls: string; Icon: typeof Circle }> = {
@@ -139,6 +140,34 @@ export function Field({ label, error, children, htmlFor }: { label: string; erro
       <label htmlFor={htmlFor} className="label">{label}</label>
       {children}
       {error && <p id={`${htmlFor}-err`} role="alert" className="mt-1 text-xs text-red-700">{error}</p>}
+    </div>
+  );
+}
+
+/* ---------- DateField: tampil DD/MM/YYYY, dipilih lewat kalender atau diketik; nilai disimpan sebagai YYYY-MM-DD ---------- */
+export function DateField({ id, value, onChange, invalid, pickLabel }: { id: string; value: string; onChange: (iso: string) => void; invalid?: boolean; pickLabel: string }) {
+  const [text, setText] = useState(formatDMY(value));
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => { setText((cur) => (parseDMY(cur) === value || (value === '' && cur === '') ? cur : formatDMY(value))); }, [value]);
+  const type = (raw: string) => {
+    const m = maskDMY(raw);
+    setText(m);
+    if (m === '') onChange('');
+    else onChange(parseDMY(m) ?? m); // belum lengkap/tidak valid: kirim teksnya agar validasi menolak dengan pesan jelas
+  };
+  const open = () => { const el = picker.current; if (!el) return; try { el.showPicker(); } catch { /* peramban lama: pakai ketikan */ } };
+  return (
+    <div className="relative flex gap-2">
+      <div className="relative min-w-0 flex-1">
+        <input id={id} className="input" inputMode="numeric" autoComplete="off" placeholder="DD/MM/YYYY" maxLength={10} value={text}
+          aria-invalid={invalid || undefined} onChange={(e) => type(e.target.value)} onClick={open} />
+        {/* input tanggal bawaan: tak terlihat, tepat di bawah kolom agar kalender muncul di dekatnya */}
+        <input ref={picker} type="date" tabIndex={-1} aria-hidden="true" data-testid={`${id}-native`} className="pointer-events-none absolute inset-x-0 bottom-0 h-0 w-full opacity-0"
+          value={parseDMY(text) ?? ''} onChange={(e) => { setText(formatDMY(e.target.value)); onChange(e.target.value); }} />
+      </div>
+      <button type="button" className="btn btn-secondary shrink-0" aria-label={pickLabel} title={pickLabel} onClick={() => { open(); }}>
+        <CalendarDays size={18} aria-hidden="true" />
+      </button>
     </div>
   );
 }

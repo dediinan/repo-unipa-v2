@@ -22,7 +22,7 @@ export const id = {
     warnings: 'Peringatan terdekat',
   },
   acc: {
-    program: 'Program studi', faculty: 'Fakultas', agency: 'Lembaga', rank: 'Peringkat', start: 'Mulai', end: 'Berakhir', days: 'Sisa hari', validity: 'Status masa berlaku', renewal: 'Proses perpanjangan', sk: 'Nomor SK', docs: 'Dokumen', docsCount: '{{count}} dokumen', noDocs: 'Belum ada', detail: 'Detail akreditasi', edit: 'Koreksi data', saved: 'Perubahan disimpan dan dicatat di audit log.', daysFmt: '{{count}} hari', daysOver: 'lewat {{count}} hari', noDate: '—', history: 'Riwayat perubahan', onlyAdmin: 'Hanya Admin yang dapat mengoreksi data.', filterProgram: 'Prodi',
+    program: 'Program studi', faculty: 'Fakultas', agency: 'Lembaga', rank: 'Peringkat', start: 'Mulai', end: 'Berakhir', days: 'Sisa hari', validity: 'Status masa berlaku', renewal: 'Proses perpanjangan', sk: 'Nomor SK', docs: 'Dokumen', docsCount: '{{count}} dokumen', noDocs: 'Belum ada', detail: 'Detail akreditasi', edit: 'Koreksi data', saved: 'Perubahan disimpan dan dicatat di audit log.', daysFmt: '{{count}} hari', pickDate: 'Pilih tanggal dari kalender', daysOver: 'lewat {{count}} hari', noDate: '—', history: 'Riwayat perubahan', onlyAdmin: 'Hanya Admin yang dapat mengoreksi data.', filterProgram: 'Prodi',
   },
   acad: { faculties: 'Fakultas', programs: 'Program studi', students: 'Mahasiswa', lecturers: 'Dosen', code: 'Kode', name: 'Nama', faculty: 'Fakultas', level: 'Jenjang', nim: 'NIM', nidn: 'NIDN/NIP', program: 'Program studi', status: 'Status', year: 'Tahun masuk', saved: 'Data disimpan.', confirmSave: 'Simpan perubahan data ini?', active: 'Aktif', inactive: 'Nonaktif', addTitle: 'Tambah {{what}}', editTitle: 'Ubah {{what}}', readOnly: 'Anda hanya memiliki akses baca.' },
   imp: {
@@ -61,7 +61,7 @@ export const en: typeof id = {
     warnings: 'Nearest warnings',
   },
   acc: {
-    program: 'Study program', faculty: 'Faculty', agency: 'Agency', rank: 'Rank', start: 'Start', end: 'End', days: 'Days left', validity: 'Validity status', renewal: 'Renewal process', sk: 'Decree no.', docs: 'Documents', docsCount: '{{count}} documents', noDocs: 'None yet', detail: 'Accreditation details', edit: 'Correct data', saved: 'Change saved and recorded in the audit log.', daysFmt: '{{count}} days', daysOver: '{{count}} days overdue', noDate: '—', history: 'Change history', onlyAdmin: 'Only Admin can correct data.', filterProgram: 'Program',
+    program: 'Study program', faculty: 'Faculty', agency: 'Agency', rank: 'Rank', start: 'Start', end: 'End', days: 'Days left', validity: 'Validity status', renewal: 'Renewal process', sk: 'Decree no.', docs: 'Documents', docsCount: '{{count}} documents', noDocs: 'None yet', detail: 'Accreditation details', edit: 'Correct data', saved: 'Change saved and recorded in the audit log.', daysFmt: '{{count}} days', pickDate: 'Pick a date from the calendar', daysOver: '{{count}} days overdue', noDate: '—', history: 'Change history', onlyAdmin: 'Only Admin can correct data.', filterProgram: 'Program',
   },
   acad: { faculties: 'Faculties', programs: 'Study programs', students: 'Students', lecturers: 'Lecturers', code: 'Code', name: 'Name', faculty: 'Faculty', level: 'Level', nim: 'Student ID', nidn: 'Lecturer ID', program: 'Study program', status: 'Status', year: 'Entry year', saved: 'Data saved.', confirmSave: 'Save these changes?', active: 'Active', inactive: 'Inactive', addTitle: 'Add {{what}}', editTitle: 'Edit {{what}}', readOnly: 'You have read-only access.' },
   imp: {

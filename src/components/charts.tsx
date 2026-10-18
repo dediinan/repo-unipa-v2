@@ -4,6 +4,8 @@ import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Pie, PieChart, R
 
 /** Urutan hue kategorikal tetap (palet acuan tervalidasi). Warna mengikuti entitas, tidak pernah diputar ulang: lebih dari 8 -> "Lainnya". */
 export const CAT = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
+/** Palet kedua untuk dimensi lain (mis. jenjang) agar warnanya tidak sama dengan warna fakultas pada halaman yang sama. */
+export const CAT_ALT = ['#6250d6', '#e87ba4', '#008300', '#e34948', '#1baf7a', '#eda100'];
 export const OTHER = '#94a3b8';
 /** Warna status dicadangkan untuk makna keadaan (sama dengan Dashboard). */
 export const STATUS_COLOR = { active: '#16a34a', expiring: '#d97706', expired: '#dc2626', incomplete: '#64748b' } as const;
@@ -13,10 +15,10 @@ const GRID = '#e2e8f0';
 export interface Datum { name: string; value: number; color?: string }
 
 /** Urutkan menurun, beri warna kategorikal tetap, lipat sisanya ke "Lainnya". */
-export function categorize(rows: Datum[], other: string, max = CAT.length): Datum[] {
+export function categorize(rows: Datum[], other: string, max = CAT.length, palette: string[] = CAT): Datum[] {
   const sorted = [...rows].filter((r) => r.value > 0).sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
-  if (sorted.length <= max) return sorted.map((r, i) => ({ ...r, color: r.color ?? CAT[i] }));
-  const head = sorted.slice(0, max - 1).map((r, i) => ({ ...r, color: r.color ?? CAT[i] }));
+  if (sorted.length <= max) return sorted.map((r, i) => ({ ...r, color: r.color ?? palette[i % palette.length] }));
+  const head = sorted.slice(0, max - 1).map((r, i) => ({ ...r, color: r.color ?? palette[i % palette.length] }));
   return [...head, { name: other, value: sorted.slice(max - 1).reduce((s, r) => s + r.value, 0), color: OTHER }];
 }
 export const countBy = <T,>(items: T[], key: (x: T) => string): Datum[] => {

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useStore } from '../lib/store';
+import { KEY_FIELD, useStore } from '../lib/store';
 import { useScoped } from '../lib/selectors';
 import { can } from '../lib/permissions';
 import { DATASETS } from '../lib/importer';
 import type { DatasetKey } from '../lib/types';
-import { BarCard, ChartGrid, DonutCard, categorize, countBy } from '../components/charts';
+import { BarCard, CAT_ALT, ChartGrid, DonutCard, categorize, countBy } from '../components/charts';
 import { ConfirmDialog, DataTable, Dialog, Field, PageHeader, SelectField, useToast } from '../components/ui';
 
 type Tab = 'faculties' | 'programs' | 'students' | 'lecturers';
@@ -20,27 +20,33 @@ export default function Academic() {
   const [tab, setTab] = useState<Tab>('programs');
   const [facFilter, setFacFilter] = useState('');
   const [progFilter, setProgFilter] = useState('');
-  const [form, setForm] = useState<{ mode: 'add' | 'edit'; values: Row } | null>(null);
+  const [form, setForm] = useState<{ mode: 'add' | 'edit'; values: Row; orig?: string } | null>(null);
   const [errs, setErrs] = useState<string[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [detail, setDetail] = useState<Row | null>(null);
   const canEdit = !!user && can(user.role, 'editAcademic');
 
   const facCode = (id: string) => s.facMap.get(id)?.name ?? '';
+  const keyOf = KEY_FIELD[tab];
   const rows: Row[] = (() => {
+    const list = (() => {
     switch (tab) {
       case 'faculties': return s.faculties.map((f) => ({ code: f.code, name: f.name }));
       case 'programs': return s.programs.filter((p) => !facFilter || p.faculty_id === facFilter).map((p) => ({ code: p.code, name: p.name, faculty_code: s.facMap.get(p.faculty_id)?.code ?? '', faculty: facCode(p.faculty_id), level: p.level }));
       case 'students': return s.students.filter((x) => !progFilter || x.program_id === progFilter).map((x) => ({ nim: x.nim, name: x.name, program_code: s.progMap.get(x.program_id)?.code ?? '', program: s.progMap.get(x.program_id)?.name ?? '', status: x.status, entry_year: x.entry_year ? String(x.entry_year) : '' }));
       case 'lecturers': return s.lecturers.filter((x) => !progFilter || x.program_id === progFilter).map((x) => ({ nidn: x.nidn, name: x.name, program_code: s.progMap.get(x.program_id)?.code ?? '', program: s.progMap.get(x.program_id)?.name ?? '' }));
     }
+    })();
+    // urut kode kecil → besar (alami: 2 sebelum 10, PS-2 sebelum PS-10)
+    const kv = (r: object) => String((r as Record<string, unknown>)[keyOf] ?? '');
+    return [...list].sort((a, b) => kv(a).localeCompare(kv(b), undefined, { numeric: true, sensitivity: 'base' }));
   })();
 
   const ch = {
     facProg: categorize(countBy(s.programs, (p) => facCode(p.faculty_id)), t('charts.other')),
     facStud: categorize(countBy(s.students, (x) => facCode(s.progMap.get(x.program_id)?.faculty_id ?? '')), t('charts.other')),
     facLec: categorize(countBy(s.lecturers, (x) => facCode(s.progMap.get(x.program_id)?.faculty_id ?? '')), t('charts.other')),
-    level: categorize(countBy(rows, (r) => r.level), t('charts.other'), 6),
+    level: categorize(countBy(rows, (r) => r.level), t('charts.other'), 6, CAT_ALT),
     stStatus: [{ name: t('acad.active'), value: rows.filter((r) => r.status === 'active').length, color: '#16a34a' }, { name: t('acad.inactive'), value: rows.filter((r) => r.status !== 'active').length, color: '#64748b' }],
     stProg: categorize(countBy(rows, (r) => r.program), t('charts.other')),
     stYear: countBy(rows.filter((r) => r.entry_year), (r) => r.entry_year).sort((a, b) => a.name.localeCompare(b.name)),
@@ -54,18 +60,17 @@ export default function Academic() {
     { id: 'act', header: '', enableSorting: false, cell: ({ row }) => (
       <div className="flex gap-2">
         <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); setDetail(row.original); }}>{t('common.detail')}</button>
-        {canEdit && <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); setErrs([]); setForm({ mode: 'edit', values: { ...row.original } }); }}>{t('common.edit')}</button>}
+        {canEdit && <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); setErrs([]); setForm({ mode: 'edit', values: { ...row.original }, orig: row.original[cols[0].key] }); }}>{t('common.edit')}</button>}
       </div>) },
   ];
 
   const submit = async () => {
     if (!form) return;
-    const r = await upsertRecord(tab as DatasetKey, form.values);
+    const r = await upsertRecord(tab as DatasetKey, form.values, form.mode === 'edit' ? form.orig : undefined);
     setConfirm(false);
     if (r.ok) { toast('success', t('acad.saved')); setForm(null); setErrs([]); } else setErrs(r.errors);
   };
   const tabs: Tab[] = ['faculties', 'programs', 'students', 'lecturers'];
-  const keyCol = cols[0].key;
 
   return (
     <div>
@@ -116,7 +121,7 @@ export default function Academic() {
                 {c.key === 'status' ? (
                   <select id="f-status" className="input" value={form.values.status ?? 'active'} onChange={(e) => setForm({ ...form, values: { ...form.values, status: e.target.value } })}><option value="active">{t('acad.active')}</option><option value="inactive">{t('acad.inactive')}</option></select>
                 ) : (
-                  <input id={`f-${c.key}`} className="input" value={form.values[c.key] ?? ''} readOnly={form.mode === 'edit' && c.key === keyCol} required={c.required}
+                  <input id={`f-${c.key}`} className="input" value={form.values[c.key] ?? ''} required={c.required}
                     onChange={(e) => setForm({ ...form, values: { ...form.values, [c.key]: e.target.value } })} />
                 )}
               </Field>

@@ -193,6 +193,26 @@ describe('SupabaseProvider (klien palsu)', () => {
     });
   });
 
+  describe('ubah kode data akademik', () => {
+    const prog = (code: string) => ({ code, name: 'Prodi 1', faculty_code: 'FA', level: 'S1' });
+    it('mengganti kode memperbarui baris yang sama (bukan menambah baris baru)', async () => {
+      const f = (await mount({ tables: base() }, ADMIN))!;
+      const r = await act(() => ctx.upsertRecord('programs', prog('P1-BARU'), 'P1'));
+      expect(r).toEqual({ ok: true });
+      expect(f.tables.programs).toHaveLength(1);
+      expect(f.tables.programs[0]).toMatchObject({ id: 'p1', code: 'P1-BARU' });
+      expect(f.log.upserts.filter((u) => u.table === 'programs')).toHaveLength(0);
+      expect(ctx.data.programs[0].code).toBe('P1-BARU');
+    });
+    it('kode yang sudah dipakai data lain ditolak dan tidak ada yang berubah', async () => {
+      const f = (await mount({ tables: base({ programs: [{ id: 'p1', code: 'P1', name: 'Prodi 1', faculty_id: 'fA', level: 'S1' }, { id: 'p2', code: 'P2', name: 'Prodi 2', faculty_id: 'fA', level: 'S1' }] }) }, ADMIN))!;
+      const r = await act(() => ctx.upsertRecord('programs', prog('P2'), 'P1'));
+      expect(r).toMatchObject({ ok: false });
+      expect((r as { errors: string[] }).errors[0]).toMatch(/sudah dipakai/);
+      expect(f.tables.programs.map((x) => x.code)).toEqual(['P1', 'P2']);
+    });
+  });
+
   it('audit ekspor lewat RPC log_export; aksi lain tidak dikirim', async () => {
     const f = (await mount({ tables: base() }, ADMIN))!;
     await act(() => ctx.logAudit('export', 'students', 'f.csv; 3 baris'));

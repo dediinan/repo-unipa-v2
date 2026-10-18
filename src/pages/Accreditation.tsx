@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useStore } from '../lib/store';
 import { useScoped, type AccRow } from '../lib/selectors';
 import { can } from '../lib/permissions';
-import { parseCalendarDate } from '../lib/accreditation';
+import { formatDMY, parseCalendarDate } from '../lib/accreditation';
 import { RENEWAL_STATUSES, type RenewalStatus } from '../lib/types';
 import { BarCard, ChartGrid, DonutCard, STATUS_COLOR, StackedCard, categorize, countBy } from '../components/charts';
-import { ConfirmDialog, DataTable, Dialog, Field, PageHeader, RenewalBadge, SelectField, StatusBadge, useToast } from '../components/ui';
+import { ConfirmDialog, DataTable, DateField, Dialog, Field, PageHeader, RenewalBadge, SelectField, StatusBadge, useToast } from '../components/ui';
 
-const dateField = z.string().refine((v) => v === '' || parseCalendarDate(v) !== null, 'Tanggal tidak valid (YYYY-MM-DD)');
+const dateField = z.string().refine((v) => v === '' || parseCalendarDate(v) !== null, 'Tanggal tidak valid (DD/MM/YYYY)');
 const schema = z.object({
   agency: z.string().trim().min(1, 'Wajib diisi').max(200),
   rank: z.string().trim().min(1, 'Wajib diisi').max(100),
@@ -54,8 +54,8 @@ export default function Accreditation() {
     { header: t('acc.faculty'), accessorKey: 'faculty_name' },
     { header: t('acc.agency'), accessorKey: 'agency' },
     { header: t('acc.rank'), accessorKey: 'rank' },
-    { header: t('acc.start'), accessorFn: (r) => r.start_date ?? '', cell: (c) => (c.getValue() as string) || t('acc.noDate') },
-    { header: t('acc.end'), accessorFn: (r) => r.end_date ?? '', cell: (c) => (c.getValue() as string) || t('acc.noDate') },
+    { header: t('acc.start'), accessorFn: (r) => r.start_date ?? '', cell: (c) => formatDMY(c.getValue() as string) || t('acc.noDate') },
+    { header: t('acc.end'), accessorFn: (r) => r.end_date ?? '', cell: (c) => formatDMY(c.getValue() as string) || t('acc.noDate') },
     { id: 'days', header: t('acc.days'), accessorFn: (r) => r.days ?? 1e9, cell: ({ row }) => (row.original.days === null ? t('acc.noDate') : row.original.days < 0 ? t('acc.daysOver', { count: -row.original.days }) : t('acc.daysFmt', { count: row.original.days })) },
     { id: 'validity', header: t('acc.validity'), accessorFn: (r) => t(`status.${r.validity}`), cell: ({ row }) => <StatusBadge status={row.original.validity} /> },
     { id: 'renewal', header: t('acc.renewal'), accessorFn: (r) => t(`renewal.${r.renewal_status}`), cell: ({ row }) => <RenewalBadge status={row.original.renewal_status} /> },
@@ -64,7 +64,7 @@ export default function Accreditation() {
     { id: 'act', header: '', enableSorting: false, cell: ({ row }) => <button className="btn btn-secondary" onClick={(e) => { e.stopPropagation(); setSel(row.original); setEditing(false); }}>{t('common.detail')}</button> },
   ];
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<FormVals>({ resolver: zodResolver(schema) });
+  const { register, control, handleSubmit, reset, formState: { errors } } = useForm<FormVals>({ resolver: zodResolver(schema) });
   const startEdit = () => {
     if (!sel) return;
     reset({ agency: sel.agency, rank: sel.rank, start_date: sel.start_date ?? '', end_date: sel.end_date ?? '', sk_number: sel.sk_number, renewal_status: sel.renewal_status });
@@ -110,8 +110,8 @@ export default function Accreditation() {
             <dt className="font-medium">{t('acc.faculty')}</dt><dd>{sel.faculty_name}</dd>
             <dt className="font-medium">{t('acc.agency')}</dt><dd>{sel.agency}</dd>
             <dt className="font-medium">{t('acc.rank')}</dt><dd>{sel.rank}</dd>
-            <dt className="font-medium">{t('acc.start')}</dt><dd>{sel.start_date ?? t('acc.noDate')}</dd>
-            <dt className="font-medium">{t('acc.end')}</dt><dd>{sel.end_date ?? t('acc.noDate')}</dd>
+            <dt className="font-medium">{t('acc.start')}</dt><dd>{formatDMY(sel.start_date) || t('acc.noDate')}</dd>
+            <dt className="font-medium">{t('acc.end')}</dt><dd>{formatDMY(sel.end_date) || t('acc.noDate')}</dd>
             <dt className="font-medium">{t('acc.validity')}</dt><dd><StatusBadge status={sel.validity} /></dd>
             <dt className="font-medium">{t('acc.renewal')}</dt><dd><RenewalBadge status={sel.renewal_status} /></dd>
             <dt className="font-medium">{t('acc.sk')}</dt><dd>{sel.sk_number || t('acc.noDate')}</dd>
@@ -126,8 +126,8 @@ export default function Accreditation() {
           <form onSubmit={handleSubmit((v) => setPending(v))} noValidate>
             <Field label={t('acc.agency')} htmlFor="e-agency" error={errors.agency?.message}><input id="e-agency" className="input" {...register('agency')} /></Field>
             <Field label={t('acc.rank')} htmlFor="e-rank" error={errors.rank?.message}><input id="e-rank" className="input" {...register('rank')} /></Field>
-            <Field label={`${t('acc.start')} (YYYY-MM-DD)`} htmlFor="e-start" error={errors.start_date?.message}><input id="e-start" className="input" {...register('start_date')} /></Field>
-            <Field label={`${t('acc.end')} (YYYY-MM-DD)`} htmlFor="e-end" error={errors.end_date?.message}><input id="e-end" className="input" {...register('end_date')} /></Field>
+            <Field label={`${t('acc.start')} (DD/MM/YYYY)`} htmlFor="e-start" error={errors.start_date?.message}><Controller control={control} name="start_date" render={({ field }) => <DateField id="e-start" value={field.value ?? ''} onChange={field.onChange} invalid={!!errors.start_date} pickLabel={t('acc.pickDate')} />} /></Field>
+            <Field label={`${t('acc.end')} (DD/MM/YYYY)`} htmlFor="e-end" error={errors.end_date?.message}><Controller control={control} name="end_date" render={({ field }) => <DateField id="e-end" value={field.value ?? ''} onChange={field.onChange} invalid={!!errors.end_date} pickLabel={t('acc.pickDate')} />} /></Field>
             <Field label={t('acc.sk')} htmlFor="e-sk" error={errors.sk_number?.message}><input id="e-sk" className="input" {...register('sk_number')} /></Field>
             <Field label={t('acc.renewal')} htmlFor="e-ren"><select id="e-ren" className="input" {...register('renewal_status')}>{RENEWAL_STATUSES.map((k) => <option key={k} value={k}>{t(`renewal.${k}`)}</option>)}</select></Field>
             <div className="flex justify-end gap-2"><button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>{t('common.cancel')}</button><button type="submit" className="btn btn-primary">{t('common.save')}</button></div>

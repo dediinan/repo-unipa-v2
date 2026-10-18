@@ -5,7 +5,7 @@ import { todayJayapura } from './accreditation';
 import { scopeOf, programInScope } from './permissions';
 import { DATASETS, validateRows, type ImportContext } from './importer';
 import { useMode, readDemoUser } from './mode';
-import { StoreCtx, applyRows, uid, type AccPatch, checkNewUser, type Ctx, type Full } from './store';
+import { KEY_LABEL, StoreCtx, applyRows, uid, type AccPatch, checkNewUser, type Ctx, type Full } from './store';
 
 const NO_AUTH = async () => 'Autentikasi produksi tidak tersedia pada mode demo.';
 
@@ -108,17 +108,31 @@ export default function DemoProvider({ children, today: todayOverride }: { child
   };
   const logAudit: Ctx['logAudit'] = async (action, entity, detail) => { if (user) mutate((d) => audit(d, user.name, action, entity, detail)); };
 
-  const upsertRecord: Ctx['upsertRecord'] = async (dataset, values) => {
+  const upsertRecord: Ctx['upsertRecord'] = async (dataset, values, originalKey) => {
     if (!user || user.role !== 'admin') return { ok: false, errors: ['Tidak berwenang.'] };
     const cols = DATASETS[dataset].columns;
     const mapping = Object.fromEntries(cols.map((c, i) => [c.key, i]));
-    const v = validateRows(dataset, [cols.map((c) => values[c.key] ?? '')], mapping, importContext());
+    const kf = dataset === 'students' ? 'nim' : dataset === 'lecturers' ? 'nidn' : 'code';
+    const newKey = (values[kf] ?? '').trim();
+    const rename = !!originalKey && originalKey !== newKey;
+    // Ubah kode: tolak bila sudah dipakai; selain itu ganti kunci pada baris yang sama (bukan membuat baris baru).
+    let base: Full = data;
+    if (rename) {
+      const lists = { faculties: data.faculties, programs: data.programs, students: data.students, lecturers: data.lecturers } as unknown as Record<string, Record<string, unknown>[]>;
+      const list = lists[dataset];
+      if (!list) return { ok: false, errors: ['Dataset ini tidak dapat diubah kodenya.'] };
+      if (list.some((r) => r[kf] === newKey)) return { ok: false, errors: [`${KEY_LABEL[dataset as keyof typeof KEY_LABEL]} "${newKey}" sudah dipakai data lain.`] };
+      if (!list.some((r) => r[kf] === originalKey)) return { ok: false, errors: ['Data asal tidak ditemukan.'] };
+      base = { ...data, [dataset]: list.map((r) => (r[kf] === originalKey ? { ...r, [kf]: newKey } : r)) } as unknown as Full;
+    }
+    const ctx = rename ? { ...importContext(), faculties: base.faculties, programs: base.programs, students: base.students, lecturers: base.lecturers } : importContext();
+    const v = validateRows(dataset, [cols.map((c) => values[c.key] ?? '')], mapping, ctx);
     const errs = v.errors.filter((e) => e.severity === 'error').map((e) => `${e.column}: ${e.message}`);
     if (errs.length) return { ok: false, errors: errs };
     try {
-      const next = applyRows(data, dataset, v);
+      const next = applyRows(base, dataset, v);
       const row = v.rows[0];
-      mutate((d) => audit({ ...next, documents: d.documents, importJobs: d.importJobs, audit: d.audit, users: d.users }, user.name, row.state === 'new' ? 'create' : 'update', dataset, JSON.stringify(row.values)));
+      mutate((d) => audit({ ...next, documents: d.documents, importJobs: d.importJobs, audit: d.audit, users: d.users }, user.name, row.state === 'new' ? 'create' : 'update', dataset, rename ? `${kf}: ${originalKey} → ${newKey}; ${JSON.stringify(row.values)}` : JSON.stringify(row.values)));
       return { ok: true };
     } catch (e) { return { ok: false, errors: [e instanceof Error ? e.message : String(e)] }; }
   };

@@ -13,6 +13,25 @@ export function todayJayapura(now: Date = new Date()): string {
 }
 
 /** Parse tanggal kalender ketat YYYY-MM-DD; mengembalikan null bila tidak valid. */
+/** YYYY-MM-DD -> DD/MM/YYYY (tampilan). Nilai kosong/tidak valid dikembalikan apa adanya ('' bila kosong). */
+export function formatDMY(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+}
+/** Ketikan DD/MM/YYYY -> YYYY-MM-DD, atau null bila tidak lengkap / bukan tanggal kalender yang valid. */
+export function parseDMY(text: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim());
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  return parseCalendarDate(iso) === null ? null : iso;
+}
+/** Sisipkan garis miring otomatis saat mengetik: 18102026 -> 18/10/2026. */
+export function maskDMY(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 8);
+  return d.length <= 2 ? d : d.length <= 4 ? `${d.slice(0, 2)}/${d.slice(2)}` : `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}
+
 export function parseCalendarDate(s: string | null | undefined): number | null {
   if (!s || typeof s !== 'string') return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.trim());
