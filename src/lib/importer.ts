@@ -314,7 +314,18 @@ export function columnGuide(dataset: DatasetKey, lang: Lang = 'id'): GuideRow[] 
 export function templateFileName(dataset: DatasetKey, ext: 'csv' | 'xlsx'): string { return `template_${dataset}.${ext}`; }
 
 /** Berkas Excel: sheet "Data" hanya berisi header (siap diisi) + sheet "Petunjuk" (aturan kolom dan contoh). */
-export function templateXlsx(dataset: DatasetKey, lang: Lang = 'id'): Uint8Array {
+/** Data master terbaru untuk lembar rujukan kode di template (diambil dari master data saat berkas diunduh). */
+export interface TemplateRefs {
+  faculties?: { code: string; name: string }[];
+  programs?: { code: string; name: string; faculty: string; level: string }[];
+}
+export const REF_SHEETS = { faculties: { id: 'Kode Fakultas', en: 'Faculty Codes' }, programs: { id: 'Kode Prodi', en: 'Program Codes' } } as const;
+/** Lembar bantu pada template (petunjuk/rujukan kode) yang bukan data untuk diimpor. */
+export const isHelperSheet = (name: string) => name === GUIDE_SHEET || Object.values(REF_SHEETS).some((r) => r.id === name || r.en === name);
+/** Dataset yang kolomnya merujuk kode master: lembar rujukan apa yang ditambahkan. */
+export const REF_FOR: Partial<Record<DatasetKey, 'faculties' | 'programs'>> = { programs: 'faculties', students: 'programs', lecturers: 'programs', accreditations: 'programs' };
+
+export function templateXlsx(dataset: DatasetKey, lang: Lang = 'id', refs: TemplateRefs = {}): Uint8Array {
   const spec = DATASETS[dataset];
   const guide = columnGuide(dataset, lang);
   const id = lang === 'id';
@@ -333,5 +344,17 @@ export function templateXlsx(dataset: DatasetKey, lang: Lang = 'id'): Uint8Array
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, dataWs, DATA_SHEET);
   XLSX.utils.book_append_sheet(wb, guideWs, GUIDE_SHEET);
+  const ref = REF_FOR[dataset];
+  if (ref === 'faculties') {
+    const rows = (refs.faculties ?? []).slice().sort((a, b) => a.code.localeCompare(b.code));
+    const ws = XLSX.utils.aoa_to_sheet([[id ? 'Kode fakultas' : 'Faculty code', id ? 'Nama fakultas' : 'Faculty name'], ...rows.map((r) => [r.code, r.name]), ...(rows.length ? [] : [[id ? '(Belum ada data master fakultas)' : '(No faculty master data yet)']])]);
+    ws['!cols'] = [{ wch: 18 }, { wch: 50 }];
+    XLSX.utils.book_append_sheet(wb, ws, REF_SHEETS.faculties[lang]);
+  } else if (ref === 'programs') {
+    const rows = (refs.programs ?? []).slice().sort((a, b) => a.code.localeCompare(b.code));
+    const ws = XLSX.utils.aoa_to_sheet([[id ? 'Kode prodi' : 'Program code', id ? 'Nama program studi' : 'Program name', id ? 'Fakultas' : 'Faculty', id ? 'Jenjang' : 'Level'], ...rows.map((r) => [r.code, r.name, r.faculty, r.level]), ...(rows.length ? [] : [[id ? '(Belum ada data master program studi)' : '(No program master data yet)']])]);
+    ws['!cols'] = [{ wch: 18 }, { wch: 46 }, { wch: 40 }, { wch: 10 }];
+    XLSX.utils.book_append_sheet(wb, ws, REF_SHEETS.programs[lang]);
+  }
   return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
 }

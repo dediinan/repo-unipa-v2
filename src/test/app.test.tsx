@@ -185,3 +185,32 @@ describe('grafik data akreditasi dan akademik', () => {
     expect(await screen.findByTestId('chart-fac-prog')).toBeInTheDocument();
   });
 });
+
+describe('template Excel memuat kode master terbaru', () => {
+  it('unduhan template mahasiswa dan program studi berisi sheet kode dari master data saat itu', async () => {
+    await loginAs(/Admin/);
+    window.history.pushState({}, '', '/impor'); window.dispatchEvent(new PopStateEvent('popstate'));
+    const blobs: Blob[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    (URL as unknown as { createObjectURL: (b: Blob) => string }).createObjectURL = (b) => { blobs.push(b); return 'blob:x'; };
+    (URL as unknown as { revokeObjectURL: () => void }).revokeObjectURL = () => undefined;
+    const read = (b: Blob) => new Promise<ArrayBuffer>((res) => { const r = new FileReader(); r.onload = () => res(r.result as ArrayBuffer); r.readAsArrayBuffer(b); });
+    const { parseWorkbook } = await import('../lib/importer');
+
+    await userEvent.selectOptions(await screen.findByLabelText('Jenis dataset'), 'students');
+    await userEvent.click(screen.getByTestId('tpl-xlsx'));
+    const stud = parseWorkbook(await read(blobs[0]));
+    const progSheet = stud.find((s) => s.name === 'Kode Prodi')!;
+    expect(progSheet.rows[0]).toEqual(['Kode prodi', 'Nama program studi', 'Fakultas', 'Jenjang']);
+    expect(progSheet.rows.length).toBeGreaterThan(2);
+    expect(progSheet.rows.slice(1).map((r) => r[1])).toContain('Prodi Simulasi A1');
+
+    await userEvent.selectOptions(screen.getByLabelText('Jenis dataset'), 'programs');
+    await userEvent.click(screen.getByTestId('tpl-xlsx'));
+    const prog = parseWorkbook(await read(blobs[1]));
+    const fac = prog.find((s) => s.name === 'Kode Fakultas')!;
+    expect(fac.rows[0]).toEqual(['Kode fakultas', 'Nama fakultas']);
+    expect(fac.rows.slice(1).map((r) => r[1])).toContain('Fakultas Simulasi A');
+    vi.restoreAllMocks();
+  });
+});

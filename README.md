@@ -90,3 +90,8 @@ peran, dan cakupan. Jalankan migrasi berurutan: `0001`, `0002`, `0003_user_invit
 Halaman **Monitoring Akreditasi** dan **Data Akademik** (tiap tab) menampilkan grafik dari data yang sedang terlihat
 (mengikuti cakupan peran dan filter): donat status/jenjang, batang per kategori, batang bertumpuk per fakultas, dan kolom per tahun/angkatan.
 Setiap grafik punya tombol **Lihat tabel** (setara teks, tidak hanya warna). Warna status mengikuti makna (hijau/kuning/merah/abu).
+
+## Lembar Kode pada Template Excel
+Template Excel **Program Studi** memuat sheet `Kode Fakultas`; template **Mahasiswa**, **Dosen**, dan **Akreditasi** memuat sheet `Kode Prodi`
+(kode, nama, fakultas, jenjang). Isinya diambil dari master data saat tombol unduh ditekan, sehingga selalu terbaru; sheet ini dan `Petunjuk`
+diabaikan saat impor. Berkas statis di folder `templates/` tidak berisi data master (hanya header) karena dibuat tanpa koneksi data.
