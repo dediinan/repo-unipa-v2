@@ -123,7 +123,11 @@ export function SupabaseProvider({ children, client: injected, today: todayOverr
   const sendReset: Ctx['sendReset'] = async (email) => {
     if (!client) return 'Supabase belum dikonfigurasi.';
     const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/atur-ulang-sandi` });
-    return error && isNetwork(error) ? 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.' : null; // hasil sama untuk surel terdaftar/tidak
+    if (!error) return null; // Supabase menjawab sukses sama untuk surel terdaftar/tidak (tidak membocorkan keberadaan akun)
+    if (isNetwork(error)) return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.';
+    const e = error as { status?: number; code?: string; message?: string };
+    if (e.status === 429 || e.code === 'over_email_send_rate_limit' || /rate limit|too many|security purposes/i.test(e.message ?? '')) return 'Terlalu banyak permintaan surel. Tunggu beberapa menit lalu coba lagi.';
+    return `Surel tidak dapat dikirim saat ini (${e.message ?? 'galat tidak diketahui'}). Periksa pengaturan surel (SMTP) di Supabase atau hubungi Admin.`; // galat server tidak bergantung pada ada/tidaknya akun
   };
   const setNewPassword: Ctx['setNewPassword'] = async (password) => {
     if (!client) return 'Supabase belum dikonfigurasi.';

@@ -178,4 +178,20 @@ describe('SupabaseProvider (klien palsu)', () => {
     expect(await act(() => ctx.setNewPassword('kata-sandi-baru-123'))).toBeNull();
     await waitFor(() => expect(ctx.recovery).toBe(false));
   });
+
+  describe('lupa kata sandi', () => {
+    it('sukses → null dan redirectTo ke /atur-ulang-sandi di origin saat ini', async () => {
+      const f = (await mount({ tables: base() }))!;
+      expect(await act(() => ctx.sendReset(' admin@x.id '))).toBeNull();
+      expect(f.log.resets[0]).toMatchObject({ email: 'admin@x.id', o: { redirectTo: `${window.location.origin}/atur-ulang-sandi` } });
+    });
+    it('batas kirim surel → pesan jelas (bukan "terkirim" palsu)', async () => {
+      await mount({ tables: base(), resetError: { message: 'email rate limit exceeded', status: 429, code: 'over_email_send_rate_limit' } });
+      expect(await act(() => ctx.sendReset('a@x.id'))).toMatch(/Terlalu banyak permintaan/);
+    });
+    it('gagal kirim di server (mis. SMTP) → galat ditampilkan', async () => {
+      await mount({ tables: base(), resetError: { message: 'Error sending recovery email', status: 500 } });
+      expect(await act(() => ctx.sendReset('a@x.id'))).toMatch(/tidak dapat dikirim.*Error sending recovery email/);
+    });
+  });
 });

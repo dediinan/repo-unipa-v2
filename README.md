@@ -48,6 +48,9 @@ Setelah itu admin menetapkan peran pengguna lain dari halaman Pengguna & Hak Aks
 | `VITE_SUPABASE_URL` | URL proyek Supabase |
 | `VITE_SUPABASE_ANON_KEY` | Anon/public key (aman di klien; keamanan oleh RLS) |
 
+### Deploy di Vercel
+`vercel.json` sudah disertakan: semua rute (mis. `/masuk`, `/atur-ulang-sandi`) diarahkan ke `index.html`. Tanpa ini, membuka tautan reset kata sandi atau memuat ulang halaman selain beranda menghasilkan 404. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di Vercel → Settings → Environment Variables, lalu redeploy (variabel `VITE_*` ditanam saat build).
+
 ### Uji asap pada proyek sungguhan (belum dilakukan oleh pengembang)
 1. Login admin → data kosong tampil tanpa galat. 2. Impor `templates/faculties.csv` yang diisi, lalu prodi → cek Riwayat Impor dan ulangi file sama (harus "tidak berubah"). 3. Buat akun kaprodi, tetapkan prodi → login: hanya data prodinya; coba buka `/pengguna` (ditolak). 4. Unggah PDF → Buka (signed URL) → URL kedaluwarsa setelah 60 detik. 5. Akun tanpa peran → layar "tanpa akses". 6. Ekspor → muncul di audit.
 

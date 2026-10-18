@@ -13,12 +13,13 @@ export interface FakeOpts {
   failInsert?: Record<string, { message: string; code?: string }>;
   uploadError?: string;
   signedUrlError?: boolean;
+  resetError?: { message: string; status?: number; code?: string };
   session?: { user: { id: string; email: string } } | null;
 }
 
 export function createFake(opts: FakeOpts = {}) {
   const tables: Record<string, Row[]> = Object.fromEntries(Object.entries(opts.tables ?? {}).map(([k, v]) => [k, v.map((r) => ({ ...r }))]));
-  const log = { selects: [] as string[], rpc: [] as { name: string; args: Record<string, unknown> }[], upserts: [] as { table: string; payload: unknown; opts: unknown }[], inserts: [] as { table: string; payload: unknown }[], removed: [] as string[][], uploads: [] as string[], signedOut: 0 };
+  const log = { selects: [] as string[], rpc: [] as { name: string; args: Record<string, unknown> }[], upserts: [] as { table: string; payload: unknown; opts: unknown }[], inserts: [] as { table: string; payload: unknown }[], removed: [] as string[][], uploads: [] as string[], signedOut: 0, resets: [] as { email: string; o: unknown }[] };
   let session = opts.session ?? null;
   let authCb: ((e: string, s: unknown) => void) | null = null;
 
@@ -86,7 +87,7 @@ export function createFake(opts: FakeOpts = {}) {
         return { data: { session }, error: null };
       },
       signOut: async () => { log.signedOut++; session = null; authCb?.('SIGNED_OUT', null); return { error: null }; },
-      resetPasswordForEmail: async () => ({ data: {}, error: null }),
+      resetPasswordForEmail: async (email: string, o?: unknown) => { log.resets.push({ email, o }); return { data: {}, error: opts.resetError ?? null }; },
       updateUser: async () => ({ data: {}, error: null }),
     },
     storage: { from: () => ({
