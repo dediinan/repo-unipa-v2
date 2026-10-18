@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useStore } from '../lib/store';
+import { KEY_FIELD, useStore } from '../lib/store';
 import { useScoped } from '../lib/selectors';
 import { can } from '../lib/permissions';
 import { DATASETS } from '../lib/importer';
@@ -27,13 +27,19 @@ export default function Academic() {
   const canEdit = !!user && can(user.role, 'editAcademic');
 
   const facCode = (id: string) => s.facMap.get(id)?.name ?? '';
+  const keyOf = KEY_FIELD[tab];
   const rows: Row[] = (() => {
+    const list = (() => {
     switch (tab) {
       case 'faculties': return s.faculties.map((f) => ({ code: f.code, name: f.name }));
       case 'programs': return s.programs.filter((p) => !facFilter || p.faculty_id === facFilter).map((p) => ({ code: p.code, name: p.name, faculty_code: s.facMap.get(p.faculty_id)?.code ?? '', faculty: facCode(p.faculty_id), level: p.level }));
       case 'students': return s.students.filter((x) => !progFilter || x.program_id === progFilter).map((x) => ({ nim: x.nim, name: x.name, program_code: s.progMap.get(x.program_id)?.code ?? '', program: s.progMap.get(x.program_id)?.name ?? '', status: x.status, entry_year: x.entry_year ? String(x.entry_year) : '' }));
       case 'lecturers': return s.lecturers.filter((x) => !progFilter || x.program_id === progFilter).map((x) => ({ nidn: x.nidn, name: x.name, program_code: s.progMap.get(x.program_id)?.code ?? '', program: s.progMap.get(x.program_id)?.name ?? '' }));
     }
+    })();
+    // urut kode kecil → besar (alami: 2 sebelum 10, PS-2 sebelum PS-10)
+    const kv = (r: object) => String((r as Record<string, unknown>)[keyOf] ?? '');
+    return [...list].sort((a, b) => kv(a).localeCompare(kv(b), undefined, { numeric: true, sensitivity: 'base' }));
   })();
 
   const ch = {

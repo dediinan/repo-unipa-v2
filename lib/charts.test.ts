@@ -12,3 +12,10 @@ describe('palet grafik', () => {
     expect(r).toHaveLength(8); expect(r[7]).toMatchObject({ name: 'Lainnya', value: 3 + 2 + 1, color: '#94a3b8' });
   });
 });
+
+describe('urutan kode', () => {
+  it('urut alami: angka kecil ke besar, kode campuran ikut', () => {
+    const a = ['PS-101', '10', '2', '1', '3'];
+    expect([...a].sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' }))).toEqual(['1', '2', '3', '10', 'PS-101']);
+  });
+});
